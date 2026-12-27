@@ -76,6 +76,21 @@ test('quick match pairs two strangers and hides typed names', () => {
   assert.equal(lobby.rooms.size + lobby.players.size, 0);
 });
 
+test('quick match during a bot game: asked first, and nobody gets stuck', async () => {
+  const lobby = new Lobby({ ask: 0.08 }), a = client(lobby), b = client(lobby), c = client(lobby);
+  const idle = () => { for (const x of [a, b, c]) x.say({ t: 'leave' }); assert.equal(lobby.rooms.size + lobby.players.size, 0); assert.equal(lobby.waiting, null); for (const x of [a, b, c]) { x.log = []; x.state = undefined; } };
+  const meet = () => { a.say({ t: 'quick' }); a.say({ t: 'busy' }); b.say({ t: 'quick' }); assert.ok(a.last('found')); assert.ok(b.last('asking')); assert.equal(a.state, undefined); assert.equal(b.state, undefined); };
+  b.say({ t: 'ready' }); meet(); b.say({ t: 'ready' }); assert.equal(b.state, undefined); // only the one who was asked can agree
+  a.say({ t: 'ready' }); assert.ok(a.state && b.state); a.say({ t: 'ready' }); assert.equal(lobby.rooms.size, 1);
+  await wait(120); assert.equal(a.last('missed'), undefined); idle();
+  meet(); a.say({ t: 'leave' }); assert.ok(b.last('waiting')); c.say({ t: 'quick' }); assert.ok(b.state && c.state); idle(); // declined
+  meet(); await wait(120); assert.ok(a.last('missed')); assert.ok(b.last('waiting')); assert.equal(lobby.waiting.token, b.token); idle(); // no answer
+  meet(); b.link.close(); assert.equal(a.log.filter((x) => x.t === 'waiting').length, 2); // the newcomer left: still looking, still in the bot game
+  c.say({ t: 'quick' }); assert.equal(a.log.filter((x) => x.t === 'found').length, 2); a.say({ t: 'ready' }); assert.ok(a.state && c.state); idle();
+  meet(); c.say({ t: 'quick' }); c.say({ t: 'busy' }); a.say({ t: 'leave' }); // both sides of a pair may be asked, or only one
+  assert.ok(c.last('found')); assert.ok(b.log.filter((x) => x.t === 'asking').length === 2); c.say({ t: 'ready' }); assert.ok(b.state && c.state); idle();
+});
+
 test('invites: unknown code, full room, names, owner away while sharing', () => {
   const m = pair(), c = client(m.lobby);
   assert.equal(m.a.state.foe, 'B');

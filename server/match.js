@@ -11,6 +11,7 @@ const DEFAULTS = {
   lag: 0.5, // forgiven network delay
   back: 30, // time to come back after losing the connection
   share: 600, // how long an empty invite stays open while its owner is away sending the link
+  ask: 15, // time to answer when an opponent turns up during a bot game
   rooms: 5000,
 };
 
@@ -61,6 +62,8 @@ class Lobby {
     if (m.t === 'quick' || m.t === 'create' || m.t === 'join') return this.enter(conn, m);
     if (!p) return;
     if (m.t === 'leave') { this.leave(p); this.forget(p); conn.player = null; }
+    if (m.t === 'busy' && this.waiting === p) p.busy = true; // playing a bot meanwhile: ask before pulling them out
+    if (m.t === 'ready') this.ready(p);
     if (m.t === 'move') this.move(p, m);
     if (m.t === 'finish') this.finish(p, m);
     if (m.t === 'again') this.again(p);
@@ -70,15 +73,10 @@ class Lobby {
     let p = conn.player;
     if (p) this.leave(p);
     else { p = conn.player = { token: randomUUID(), conn, room: null, seat: 0, timer: null }; this.players.set(p.token, p); }
+    p.busy = false;
     p.name = m.t === 'quick' ? null : cleanName(m.name); // strangers never see typed names
     this.tell(p, { t: 'you', token: p.token });
-    if (m.t === 'quick') {
-      const other = this.waiting;
-      if (!other) { this.waiting = p; return this.tell(p, { t: 'waiting' }); }
-      this.waiting = null;
-      const room = this.open([other, p]);
-      return room ? this.start(room) : this.tell(p, { t: 'error', why: 'busy' });
-    }
+    if (m.t === 'quick') return this.seek(p);
     if (m.t === 'create') {
       const room = this.open([p]);
       return this.tell(p, room ? { t: 'waiting', code: room.code } : { t: 'error', why: 'busy' });
@@ -88,6 +86,34 @@ class Lobby {
     if (room.g || room.seats.length > 1) return this.tell(p, { t: 'error', why: 'full' });
     this.sit(room, p);
     this.start(room);
+  }
+
+  // ---------- quick match ----------
+  seek(p) {
+    const other = this.waiting;
+    if (!other) { this.waiting = p; return this.tell(p, { t: 'waiting' }); }
+    this.waiting = null;
+    const seats = [other, p], need = new Set(seats.filter((x) => x.busy));
+    if (!need.size) return this.meet(seats);
+    const offer = { seats, need, timer: setTimeout(() => this.lapse(offer), this.t.ask * 1000).unref() };
+    for (const x of seats) { x.offer = offer; this.tell(x, { t: need.has(x) ? 'found' : 'asking', left: this.t.ask }); }
+  }
+  meet(seats) {
+    const room = this.open(seats);
+    if (room) this.start(room); else for (const x of seats) this.tell(x, { t: 'error', why: 'busy' });
+  }
+  ready(p) {
+    const o = p.offer;
+    if (!o || !o.need.delete(p)) return;
+    if (o.need.size) return this.tell(p, { t: 'asking' });
+    this.close(o);
+    this.meet(o.seats);
+  }
+  close(o) { clearTimeout(o.timer); for (const x of o.seats) x.offer = null; }
+  lapse(o) { // whoever did not answer stops looking, the other goes on
+    this.close(o);
+    for (const x of o.need) this.tell(x, { t: 'missed' });
+    for (const x of o.seats) if (!o.need.has(x)) this.seek(x);
   }
 
   open(players) {
@@ -190,6 +216,7 @@ class Lobby {
   leave(p) {
     clearTimeout(p.timer);
     if (this.waiting === p) this.waiting = null;
+    if (p.offer) { const o = p.offer; this.close(o); this.seek(o.seats.find((x) => x !== p)); }
     const room = p.room, foe = this.other(p);
     p.room = null;
     if (!room) return;

@@ -64,7 +64,7 @@ nav button { pointer-events: auto; }
 kbd { font: inherit; font-weight: 400; color: var(--soft); margin-left: 6px; }
 .touch kbd { display: none; }
 #tools #place { display: none; } .touch #tools #place { display: block; }
-#skip { position: fixed; right: 10px; bottom: 8px; font-size: 14px; }
+:is(#skip, #seek) { position: fixed; right: 10px; bottom: 8px; font-size: 14px; }
 #finish { grid-area: tools; place-self: end center; min-height: 24px; padding: 0; font-size: 14px; font-weight: 700; color: var(--ink); white-space: nowrap; } #finish:not(.on) { visibility: hidden; } /* keeps its place, so nothing moves when it appears */
 
 #result { text-align: center; }
@@ -109,10 +109,10 @@ input { font: inherit; color: var(--ink); background: var(--panel); border: 2px 
 input::placeholder { color: var(--soft); opacity: 1; }
 #online { width: 380px; } #lobby, #wait { display: grid; gap: 8px; }
 #lobby p { font-size: 14px; color: var(--soft); } #lobby #netError { color: var(--bad); } #netError:empty { display: none; }
-#online h3 { font-size: 15px; margin: 6px 0 0; padding-top: 12px; border-top: 1px solid var(--rule); }
+#online h3 { font-size: 15px; } #online h3 ~ h3 { margin: 6px 0 0; padding-top: 12px; border-top: 1px solid var(--rule); }
 #join, #invite div { display: grid; grid-template-columns: 1fr auto; gap: 8px; } #joinCode { text-transform: uppercase; } #joinCode::placeholder { text-transform: none; }
 #code { display: block; font-size: 34px; letter-spacing: .12em; margin-bottom: 6px; } #link { font-size: 13px; }
-#quit, #away { width: 340px; } #quit div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } #quit p, #away p { margin: 6px 0 14px; } #away button { width: 100%; }
+#quit, #away, #found { width: 340px; } :is(#quit, #found) div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } :is(#quit, #away, #found) p { margin: 6px 0 14px; } #away button { width: 100%; }
 
 /* ---------- short landscape (portal frame): pieces to the right of the board ---------- */
 @media (orientation: landscape) and (max-height: 599px) {
@@ -139,7 +139,7 @@ input::placeholder { color: var(--soft); opacity: 1; }
   #play { grid-template: "line" auto "hand" 104px "tools" auto / 1fr; align-content: start; gap: 8px; }
   #status { min-height: 42px; }
   #tools { grid-template-columns: 1fr 1fr; } .touch #tools { grid-template-columns: 1fr 1fr 1.3fr; } #tools button { min-height: 46px; font-size: 15px; }
-  #skip { position: static; justify-self: center; min-height: 24px; padding: 0; }
+  :is(#skip, #seek) { position: static; justify-self: center; min-height: 24px; padding: 0; }
   #finish { grid-area: auto; position: absolute; bottom: 0; }
   #bots { grid-template: none / 1fr; grid-auto-flow: row; } #free { flex-wrap: wrap; } #free span { flex-basis: 100%; } #free button { flex: 1; }
   #themeList { gap: 0; justify-content: space-between; } #themeList button { padding: 6px; } #themeList canvas { width: 22vw !important; max-width: 134px; height: auto !important; }

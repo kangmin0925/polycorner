@@ -33,6 +33,7 @@
       <button id="place" class="main" data-t="place"></button>
     </div>
     <button id="skip" class="text" data-t="skip"></button>
+    <button id="seek" class="text" data-t="seeking" hidden></button>
     <button id="finish" class="text" data-t="finish"></button>
   </section>
 
@@ -68,18 +69,18 @@
   <div class="bar"><h2 data-t="online"></h2><button id="closeOnline" class="text" data-t="close"></button></div>
   <div id="lobby">
     <p id="netError" role="alert"></p>
-    <button id="quick" class="main" data-t="quick"></button>
-    <p data-t="quickInfo"></p>
     <h3 data-t="friend"></h3>
     <p id="account" hidden></p>
     <input id="name" maxlength="12" autocomplete="off">
-    <button id="create" data-t="create"></button>
+    <button id="create" class="main" data-t="create"></button>
     <form id="join"><input id="joinCode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"><button data-t="join"></button></form>
+    <h3 data-t="stranger"></h3>
+    <button id="quick" data-t="quick"></button>
+    <p data-t="quickInfo"></p>
   </div>
   <div id="wait" hidden>
     <p id="waitText" aria-live="polite"></p>
     <div id="invite"><strong id="code"></strong><div><input id="link" readonly><button id="copy" class="main"></button></div></div>
-    <button id="toBot" data-t="toBot"></button>
     <button id="cancel" data-t="cancel"></button>
   </div>
 </dialog>
@@ -87,6 +88,11 @@
   <h2 id="quitTitle"></h2>
   <p id="quitText"></p>
   <div><button id="stay" class="main" data-t="resume"></button><button id="giveUp"></button></div>
+</dialog>
+<dialog id="found">
+  <h2 data-t="foundTitle"></h2>
+  <p id="foundText" aria-live="polite"></p>
+  <div><button id="joinFound" class="main" data-t="foundJoin"></button><button id="stayBot" data-t="foundStay"></button></div>
 </dialog>
 <dialog id="away">
   <h2 data-t="awayTitle"></h2>

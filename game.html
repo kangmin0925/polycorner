@@ -71,7 +71,7 @@ nav button { pointer-events: auto; }
 kbd { font: inherit; font-weight: 400; color: var(--soft); margin-left: 6px; }
 .touch kbd { display: none; }
 #tools #place { display: none; } .touch #tools #place { display: block; }
-#skip { position: fixed; right: 10px; bottom: 8px; font-size: 14px; }
+:is(#skip, #seek) { position: fixed; right: 10px; bottom: 8px; font-size: 14px; }
 #finish { grid-area: tools; place-self: end center; min-height: 24px; padding: 0; font-size: 14px; font-weight: 700; color: var(--ink); white-space: nowrap; } #finish:not(.on) { visibility: hidden; } /* keeps its place, so nothing moves when it appears */
 
 #result { text-align: center; }
@@ -116,10 +116,10 @@ input { font: inherit; color: var(--ink); background: var(--panel); border: 2px 
 input::placeholder { color: var(--soft); opacity: 1; }
 #online { width: 380px; } #lobby, #wait { display: grid; gap: 8px; }
 #lobby p { font-size: 14px; color: var(--soft); } #lobby #netError { color: var(--bad); } #netError:empty { display: none; }
-#online h3 { font-size: 15px; margin: 6px 0 0; padding-top: 12px; border-top: 1px solid var(--rule); }
+#online h3 { font-size: 15px; } #online h3 ~ h3 { margin: 6px 0 0; padding-top: 12px; border-top: 1px solid var(--rule); }
 #join, #invite div { display: grid; grid-template-columns: 1fr auto; gap: 8px; } #joinCode { text-transform: uppercase; } #joinCode::placeholder { text-transform: none; }
 #code { display: block; font-size: 34px; letter-spacing: .12em; margin-bottom: 6px; } #link { font-size: 13px; }
-#quit, #away { width: 340px; } #quit div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } #quit p, #away p { margin: 6px 0 14px; } #away button { width: 100%; }
+#quit, #away, #found { width: 340px; } :is(#quit, #found) div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } :is(#quit, #away, #found) p { margin: 6px 0 14px; } #away button { width: 100%; }
 
 /* ---------- short landscape (portal frame): pieces to the right of the board ---------- */
 @media (orientation: landscape) and (max-height: 599px) {
@@ -146,7 +146,7 @@ input::placeholder { color: var(--soft); opacity: 1; }
   #play { grid-template: "line" auto "hand" 104px "tools" auto / 1fr; align-content: start; gap: 8px; }
   #status { min-height: 42px; }
   #tools { grid-template-columns: 1fr 1fr; } .touch #tools { grid-template-columns: 1fr 1fr 1.3fr; } #tools button { min-height: 46px; font-size: 15px; }
-  #skip { position: static; justify-self: center; min-height: 24px; padding: 0; }
+  :is(#skip, #seek) { position: static; justify-self: center; min-height: 24px; padding: 0; }
   #finish { grid-area: auto; position: absolute; bottom: 0; }
   #bots { grid-template: none / 1fr; grid-auto-flow: row; } #free { flex-wrap: wrap; } #free span { flex-basis: 100%; } #free button { flex: 1; }
   #themeList { gap: 0; justify-content: space-between; } #themeList button { padding: 6px; } #themeList canvas { width: 22vw !important; max-width: 134px; height: auto !important; }
@@ -182,6 +182,7 @@ input::placeholder { color: var(--soft); opacity: 1; }
       <button id="place" class="main" data-t="place"></button>
     </div>
     <button id="skip" class="text" data-t="skip"></button>
+    <button id="seek" class="text" data-t="seeking" hidden></button>
     <button id="finish" class="text" data-t="finish"></button>
   </section>
 
@@ -217,18 +218,18 @@ input::placeholder { color: var(--soft); opacity: 1; }
   <div class="bar"><h2 data-t="online"></h2><button id="closeOnline" class="text" data-t="close"></button></div>
   <div id="lobby">
     <p id="netError" role="alert"></p>
-    <button id="quick" class="main" data-t="quick"></button>
-    <p data-t="quickInfo"></p>
     <h3 data-t="friend"></h3>
     <p id="account" hidden></p>
     <input id="name" maxlength="12" autocomplete="off">
-    <button id="create" data-t="create"></button>
+    <button id="create" class="main" data-t="create"></button>
     <form id="join"><input id="joinCode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"><button data-t="join"></button></form>
+    <h3 data-t="stranger"></h3>
+    <button id="quick" data-t="quick"></button>
+    <p data-t="quickInfo"></p>
   </div>
   <div id="wait" hidden>
     <p id="waitText" aria-live="polite"></p>
     <div id="invite"><strong id="code"></strong><div><input id="link" readonly><button id="copy" class="main"></button></div></div>
-    <button id="toBot" data-t="toBot"></button>
     <button id="cancel" data-t="cancel"></button>
   </div>
 </dialog>
@@ -236,6 +237,11 @@ input::placeholder { color: var(--soft); opacity: 1; }
   <h2 id="quitTitle"></h2>
   <p id="quitText"></p>
   <div><button id="stay" class="main" data-t="resume"></button><button id="giveUp"></button></div>
+</dialog>
+<dialog id="found">
+  <h2 data-t="foundTitle"></h2>
+  <p id="foundText" aria-live="polite"></p>
+  <div><button id="joinFound" class="main" data-t="foundJoin"></button><button id="stayBot" data-t="foundStay"></button></div>
 </dialog>
 <dialog id="away">
   <h2 data-t="awayTitle"></h2>
@@ -514,8 +520,10 @@ input::placeholder { color: var(--soft); opacity: 1; }
 <script>
 window.TEXT = {
   en: {
-    easy: 'Easy', normal: 'Normal', hard: 'Hard', you: 'You', free: 'Quick match by level', practice: 'Practice', online: 'Play online', pickShort: 'Bots', quick: 'Quick match', quickInfo: 'Play whoever is waiting right now.', friend: 'With a friend', nameHint: 'Your name (optional)', asUser: (n) => `Your friend sees you as ${n}.`, codeHint: 'Invite code', create: 'Create an invite', join: 'Join',
-    connecting: 'Connecting.', searching: 'Looking for an opponent.', waitFriend: 'Send this link to a friend. The game starts when they open it.', waitCode: 'Send this code to a friend. The game starts when they enter it.', copy: 'Copy', copied: 'Copied', toBot: 'Play a bot instead', cancel: 'Cancel', rival: 'Opponent', leave: 'Leave',
+    easy: 'Easy', normal: 'Normal', hard: 'Hard', you: 'You', free: 'Quick match by level', practice: 'Practice', online: 'Play online', pickShort: 'Bots', quick: 'Quick match', stranger: 'With anyone', quickInfo: 'You play a bot until someone joins.', friend: 'With a friend', nameHint: 'Your name (optional)', asUser: (n) => `Your friend sees you as ${n}.`, codeHint: 'Invite code', create: 'Create an invite', join: 'Join',
+    connecting: 'Connecting.', waitFriend: 'Send this link to a friend. The game starts when they open it.', waitCode: 'Send this code to a friend. The game starts when they enter it.', copy: 'Copy', copied: 'Copied', cancel: 'Cancel', rival: 'Opponent', leave: 'Leave',
+    seeking: 'Stop looking for a player', nobody: 'Play this bot until someone joins.', seekEnd: 'Stopped looking for a player.', noAnswer: 'A player came, but you did not answer.',
+    foundTitle: 'Opponent found', foundText: (s) => `Your game against the bot will end. ${s}s to answer.`, asking: 'Found a player. Waiting for them to accept.', foundJoin: 'Play them', foundStay: 'Keep the bot',
     quitTitle: 'Leave this game?', quitText: 'Your opponent gets the win.', againTitle: 'Start over?', clearText: 'The current board will be lost.', lost: 'Connection lost. Reconnecting.', foeAway: (s) => `Your opponent lost connection. You win if they are not back in ${s}s.`,
     leftWon: 'Your opponent left.', leftLost: 'You were away too long.', timeWon: 'Your opponent ran out of time.', timeLost: 'You ran out of time twice in a row.', gone: 'Your opponent left.', wants: (n) => `${n} wants a rematch.`, waitFoe: 'Waiting for your opponent', newFoe: 'Find a new opponent',
     netErrors: { offline: 'Could not reach the game server. Try again in a moment.', noroom: 'No game with that code. The invite may have expired.', full: 'That game already has two players.', busy: 'The server is full right now. Try again in a moment.', expired: 'That game is over.', moved: 'The game was opened in another window.', update: 'The server was just updated, so this game ended. You can start a new one now.' },
@@ -560,8 +568,10 @@ window.TEXT = {
     },
   },
   ko: {
-    easy: '쉬움', normal: '보통', hard: '어려움', you: '나', free: '난이도만 골라 바로 하기', practice: '연습', online: '온라인 대전', pickShort: '봇 고르기', quick: '빠른 매칭', quickInfo: '지금 기다리는 사람과 바로 대전합니다.', friend: '친구와 하기', nameHint: '이름 (선택)', asUser: (n) => `친구에게 보이는 이름: ${n}`, codeHint: '초대 코드', create: '초대 링크 만들기', join: '참가',
-    connecting: '연결하고 있습니다.', searching: '상대를 찾고 있습니다.', waitFriend: '친구에게 이 링크를 보내세요. 친구가 열면 바로 시작합니다.', waitCode: '친구에게 이 코드를 보내세요. 친구가 입력하면 바로 시작합니다.', copy: '복사', copied: '복사됨', toBot: '봇과 하기', cancel: '취소', rival: '상대', leave: '나가기',
+    easy: '쉬움', normal: '보통', hard: '어려움', you: '나', free: '난이도만 골라 바로 하기', practice: '연습', online: '온라인 대전', pickShort: '봇 고르기', quick: '빠른 매칭', stranger: '아무나와 하기', quickInfo: '상대가 올 때까지 봇과 둡니다.', friend: '친구와 하기', nameHint: '이름 (선택)', asUser: (n) => `친구에게 보이는 이름: ${n}`, codeHint: '초대 코드', create: '초대 링크 만들기', join: '참가',
+    connecting: '연결하고 있습니다.', waitFriend: '친구에게 이 링크를 보내세요. 친구가 열면 바로 시작합니다.', waitCode: '친구에게 이 코드를 보내세요. 친구가 입력하면 바로 시작합니다.', copy: '복사', copied: '복사됨', cancel: '취소', rival: '상대', leave: '나가기',
+    seeking: '상대 그만 찾기', nobody: '상대가 올 때까지 이 봇과 두세요.', seekEnd: '상대 찾기를 멈췄습니다.', noAnswer: '상대가 왔지만 답하지 않아 지나갔습니다.',
+    foundTitle: '상대를 찾았습니다', foundText: (s) => `지금 두던 봇과의 판은 끝납니다. ${s}초 안에 고르세요.`, asking: '상대를 찾았습니다. 수락을 기다리고 있습니다.', foundJoin: '대전하기', foundStay: '봇과 계속하기',
     quitTitle: '대전에서 나갈까요?', quitText: '나가면 상대가 이깁니다.', againTitle: '처음부터 다시 할까요?', clearText: '지금 두던 판은 사라집니다.', lost: '연결이 끊겼습니다. 다시 연결하고 있습니다.', foeAway: (s) => `상대의 연결이 끊겼습니다. ${s}초 안에 돌아오지 않으면 이깁니다.`,
     leftWon: '상대가 나갔습니다.', leftLost: '너무 오래 자리를 비웠습니다.', timeWon: '상대의 시간이 끝났습니다.', timeLost: '두 번 연속 시간이 끝났습니다.', gone: '상대가 나갔습니다.', wants: (n) => `${n}: 한 판 더 하고 싶어 합니다.`, waitFoe: '상대를 기다리는 중', newFoe: '새 상대 찾기',
     netErrors: { offline: '게임 서버에 연결하지 못했습니다. 잠시 뒤 다시 해 보세요.', noroom: '그 코드의 방이 없습니다. 초대가 만료됐을 수 있습니다.', full: '이미 두 명이 대전 중인 방입니다.', busy: '지금은 서버가 가득 찼습니다. 잠시 뒤 다시 해 보세요.', expired: '이미 끝난 대전입니다.', moved: '다른 창에서 이 대전을 열었습니다.', update: '서버를 업데이트해서 대전이 끝났습니다. 바로 새로 시작할 수 있습니다.' },
@@ -846,6 +856,7 @@ window.Art = (function () {
   let g, sel = -1, ori = 0, oris = [0, 0, 0], aim = null, ghost = null, legal = [], anyLegal = false;
   let clock = TURN, bank = BANK, idle = 0, played = 0, mine = 0, note = '', err = '', keyboard = false;
   let lesson = null; // before the practice game: { i, done }
+  let seeking = false; // in the queue for a quick match while playing a bot
   let net = null, hunting = false, botTimer, dirty = true, labels = [];
 
   const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -854,7 +865,7 @@ window.Art = (function () {
   setTouch(matchMedia('(pointer: coarse)').matches);
 
   const myTurn = () => screen === 'game' && !g.over && g.turn === ME && !(net && (net.sent || net.lost));
-  const dialogOpen = () => ['rules', 'away', 'ladder', 'themes', 'online', 'quit'].some((d) => $(d).open);
+  const dialogOpen = () => ['rules', 'away', 'ladder', 'themes', 'online', 'quit', 'found'].some((d) => $(d).open);
   const paused = () => document.hidden || dialogOpen();
   const playerName = () => Site.name || store.get('name', '');
   const timed = () => !!net || (mode !== 'practice' && g.started[ME]); // the very first piece is untimed too
@@ -908,7 +919,7 @@ window.Art = (function () {
     show('home'); renderHome(); dirty = true;
   }
   function enter(m, i = stage) {
-    quitOnline();
+    if (!seeking || m === 'practice') quitOnline(); // the search goes on from one bot to the next
     if (m !== 'practice') store.set('taught', true);
     mode = m; stage = i;
     if ($('ladder').open) $('ladder').close();
@@ -1198,6 +1209,7 @@ window.Art = (function () {
   function renderNames() {
     $('foeName').textContent = foeName();
     $('skip').hidden = !!net || mode !== 'practice';
+    $('seek').hidden = !seeking;
     $('finish').hidden = mode === 'practice';
     $('restart').hidden = !!net;
   }
@@ -1269,17 +1281,38 @@ window.Art = (function () {
   }
 
   // ---------- online ----------
-  function quitOnline() { if (net || hunting) Net.leave(); net = null; hunting = false; if ($('online').open) $('online').close(); if ($('quit').open) $('quit').close(); }
+  function quitOnline() { if (net || hunting || seeking) Net.leave(); net = null; hunting = false; stopSeeking(); if ($('online').open) $('online').close(); if ($('quit').open) $('quit').close(); }
   function openOnline(problem = '') {
     $('wait').hidden = true; $('lobby').hidden = false; $('netError').textContent = problem;
     if (!$('online').open) $('online').showModal();
   }
+  // Nobody is waiting: play the next bot and stay in the queue.
+  function playMeanwhile() {
+    hunting = false; seeking = true;
+    if ($('online').open) $('online').close();
+    Net.send({ t: 'busy' });
+    enter('ladder', upTo());
+    note = t('nobody'); renderStatus();
+  }
+  let foundTimer;
+  function closeFound() { clearInterval(foundTimer); document.title = 'PolyCorner'; if ($('found').open) $('found').close(); }
+  function stopSeeking(why) {
+    closeFound(); seeking = false; $('seek').hidden = true;
+    if (why && screen === 'game' && !g.over) { note = t(why); renderStatus(); }
+  }
+  function openFound(seconds) {
+    const until = performance.now() + seconds * 1000, tell = () => { $('foundText').textContent = t('foundText', Math.max(0, Math.ceil((until - performance.now()) / 1000))); };
+    clearInterval(foundTimer); foundTimer = setInterval(tell, 250); tell();
+    $('joinFound').disabled = false; document.title = t('foundTitle'); // shows in the tab when the player is elsewhere
+    if (!$('found').open) $('found').showModal();
+    sound('star');
+  }
   function waitRoom(code) {
-    $('lobby').hidden = true; $('wait').hidden = false; $('invite').hidden = !code; $('toBot').hidden = !!code;
-    $('waitText').textContent = t(!code ? 'searching' : Net.apart ? 'waitCode' : 'waitFriend');
-    if (code) Site.inRoom(code, true);
-    if (code) { $('code').textContent = code; $('link').value = location.protocol.startsWith('http') && !Net.apart ? location.origin + location.pathname + '?room=' + code : code; $('copy').textContent = t('copy'); }
-    if (code && Site.present) Site.link(code).then((link) => { if (link && $('code').textContent === code) { $('link').value = link; $('waitText').textContent = t('waitFriend'); } });
+    $('lobby').hidden = true; $('wait').hidden = false; $('invite').hidden = false;
+    $('waitText').textContent = t(Net.apart ? 'waitCode' : 'waitFriend');
+    Site.inRoom(code, true);
+    $('code').textContent = code; $('link').value = location.protocol.startsWith('http') && !Net.apart ? location.origin + location.pathname + '?room=' + code : code; $('copy').textContent = t('copy');
+    if (Site.present) Site.link(code).then((link) => { if (link && $('code').textContent === code) { $('link').value = link; $('waitText').textContent = t('waitFriend'); } });
   }
   function joinRoom(code) { // from an invite link, or from the site while something else is open
     if (code === Net.room && (net || hunting)) return;
@@ -1303,7 +1336,7 @@ window.Art = (function () {
     if (screen === 'game' && mode === 'practice' && !net && !g.moves && store.get('taught', false)) goHome(); // a returning player on a slow connection
   };
   function ask(message) {
-    hunting = true; $('netError').textContent = ''; $('lobby').hidden = true; $('wait').hidden = false; $('invite').hidden = $('toBot').hidden = true;
+    hunting = true; $('netError').textContent = ''; $('lobby').hidden = true; $('wait').hidden = false; $('invite').hidden = true;
     $('waitText').textContent = t('connecting'); Net.begin(message);
   }
   const hunt = () => ask({ t: 'quick' });
@@ -1313,7 +1346,7 @@ window.Art = (function () {
     const fresh = !net || net.game !== m.game;
     if (fresh) {
       for (const d of document.querySelectorAll('dialog[open]')) if (d.id !== 'rules') d.close();
-      clearTimeout(botTimer); lesson = null; delete $('app').dataset.lesson;
+      clearTimeout(botTimer); stopSeeking(); lesson = null; delete $('app').dataset.lesson;
       hunting = false; net = { game: m.game }; mode = 'free';
       idle = 0; played = 0; mine = 0; err = ''; note = ''; labels = []; slots = '';
     }
@@ -1336,6 +1369,10 @@ window.Art = (function () {
   }
   Net.on = (m) => {
     if (m.t === 'idle') hunting = false;
+    if (m.t === 'waiting' && !m.code) return seeking ? closeFound() : playMeanwhile(); // or: the player who was found left again
+    if (m.t === 'found') return openFound(m.left);
+    if (m.t === 'asking') { clearInterval(foundTimer); $(seeking ? 'foundText' : 'waitText').textContent = t('asking'); return; }
+    if (seeking && ['missed', 'error', 'offline'].includes(m.t)) { Net.leave(); return stopSeeking(m.t === 'missed' ? 'noAnswer' : 'seekEnd'); }
     if (m.t === 'waiting') {
       if (!$('online').open) openOnline();
       hunting = true; waitRoom(m.code); }
@@ -1452,7 +1489,10 @@ window.Art = (function () {
   $('create').onclick = () => ask({ t: 'create', name: myName() });
   $('join').onsubmit = (ev) => { ev.preventDefault(); const code = $('joinCode').value.trim(); if (code) ask({ t: 'join', code, name: myName() }); };
   $('cancel').onclick = () => { Net.leave(); hunting = false; openOnline(); };
-  $('toBot').onclick = () => enter('ladder', upTo());
+  $('seek').onclick = () => { Net.leave(); stopSeeking('seekEnd'); };
+  $('joinFound').onclick = () => { $('joinFound').disabled = true; Net.send({ t: 'ready' }); };
+  $('stayBot').onclick = () => { Net.leave(); stopSeeking('seekEnd'); };
+  $('found').addEventListener('cancel', (ev) => { ev.preventDefault(); $('stayBot').click(); });
   $('copy').onclick = async () => {
     $('link').select();
     try { await navigator.clipboard.writeText($('link').value); } catch { document.execCommand('copy'); }

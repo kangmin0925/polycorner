@@ -26,6 +26,7 @@
   let g, sel = -1, ori = 0, oris = [0, 0, 0], aim = null, ghost = null, legal = [], anyLegal = false;
   let clock = TURN, bank = BANK, idle = 0, played = 0, mine = 0, note = '', err = '', keyboard = false;
   let lesson = null; // before the practice game: { i, done }
+  let seeking = false; // in the queue for a quick match while playing a bot
   let net = null, hunting = false, botTimer, dirty = true, labels = [];
 
   const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -34,7 +35,7 @@
   setTouch(matchMedia('(pointer: coarse)').matches);
 
   const myTurn = () => screen === 'game' && !g.over && g.turn === ME && !(net && (net.sent || net.lost));
-  const dialogOpen = () => ['rules', 'away', 'ladder', 'themes', 'online', 'quit'].some((d) => $(d).open);
+  const dialogOpen = () => ['rules', 'away', 'ladder', 'themes', 'online', 'quit', 'found'].some((d) => $(d).open);
   const paused = () => document.hidden || dialogOpen();
   const playerName = () => Site.name || store.get('name', '');
   const timed = () => !!net || (mode !== 'practice' && g.started[ME]); // the very first piece is untimed too
@@ -88,7 +89,7 @@
     show('home'); renderHome(); dirty = true;
   }
   function enter(m, i = stage) {
-    quitOnline();
+    if (!seeking || m === 'practice') quitOnline(); // the search goes on from one bot to the next
     if (m !== 'practice') store.set('taught', true);
     mode = m; stage = i;
     if ($('ladder').open) $('ladder').close();
@@ -378,6 +379,7 @@
   function renderNames() {
     $('foeName').textContent = foeName();
     $('skip').hidden = !!net || mode !== 'practice';
+    $('seek').hidden = !seeking;
     $('finish').hidden = mode === 'practice';
     $('restart').hidden = !!net;
   }
@@ -449,17 +451,38 @@
   }
 
   // ---------- online ----------
-  function quitOnline() { if (net || hunting) Net.leave(); net = null; hunting = false; if ($('online').open) $('online').close(); if ($('quit').open) $('quit').close(); }
+  function quitOnline() { if (net || hunting || seeking) Net.leave(); net = null; hunting = false; stopSeeking(); if ($('online').open) $('online').close(); if ($('quit').open) $('quit').close(); }
   function openOnline(problem = '') {
     $('wait').hidden = true; $('lobby').hidden = false; $('netError').textContent = problem;
     if (!$('online').open) $('online').showModal();
   }
+  // Nobody is waiting: play the next bot and stay in the queue.
+  function playMeanwhile() {
+    hunting = false; seeking = true;
+    if ($('online').open) $('online').close();
+    Net.send({ t: 'busy' });
+    enter('ladder', upTo());
+    note = t('nobody'); renderStatus();
+  }
+  let foundTimer;
+  function closeFound() { clearInterval(foundTimer); document.title = 'PolyCorner'; if ($('found').open) $('found').close(); }
+  function stopSeeking(why) {
+    closeFound(); seeking = false; $('seek').hidden = true;
+    if (why && screen === 'game' && !g.over) { note = t(why); renderStatus(); }
+  }
+  function openFound(seconds) {
+    const until = performance.now() + seconds * 1000, tell = () => { $('foundText').textContent = t('foundText', Math.max(0, Math.ceil((until - performance.now()) / 1000))); };
+    clearInterval(foundTimer); foundTimer = setInterval(tell, 250); tell();
+    $('joinFound').disabled = false; document.title = t('foundTitle'); // shows in the tab when the player is elsewhere
+    if (!$('found').open) $('found').showModal();
+    sound('star');
+  }
   function waitRoom(code) {
-    $('lobby').hidden = true; $('wait').hidden = false; $('invite').hidden = !code; $('toBot').hidden = !!code;
-    $('waitText').textContent = t(!code ? 'searching' : Net.apart ? 'waitCode' : 'waitFriend');
-    if (code) Site.inRoom(code, true);
-    if (code) { $('code').textContent = code; $('link').value = location.protocol.startsWith('http') && !Net.apart ? location.origin + location.pathname + '?room=' + code : code; $('copy').textContent = t('copy'); }
-    if (code && Site.present) Site.link(code).then((link) => { if (link && $('code').textContent === code) { $('link').value = link; $('waitText').textContent = t('waitFriend'); } });
+    $('lobby').hidden = true; $('wait').hidden = false; $('invite').hidden = false;
+    $('waitText').textContent = t(Net.apart ? 'waitCode' : 'waitFriend');
+    Site.inRoom(code, true);
+    $('code').textContent = code; $('link').value = location.protocol.startsWith('http') && !Net.apart ? location.origin + location.pathname + '?room=' + code : code; $('copy').textContent = t('copy');
+    if (Site.present) Site.link(code).then((link) => { if (link && $('code').textContent === code) { $('link').value = link; $('waitText').textContent = t('waitFriend'); } });
   }
   function joinRoom(code) { // from an invite link, or from the site while something else is open
     if (code === Net.room && (net || hunting)) return;
@@ -483,7 +506,7 @@
     if (screen === 'game' && mode === 'practice' && !net && !g.moves && store.get('taught', false)) goHome(); // a returning player on a slow connection
   };
   function ask(message) {
-    hunting = true; $('netError').textContent = ''; $('lobby').hidden = true; $('wait').hidden = false; $('invite').hidden = $('toBot').hidden = true;
+    hunting = true; $('netError').textContent = ''; $('lobby').hidden = true; $('wait').hidden = false; $('invite').hidden = true;
     $('waitText').textContent = t('connecting'); Net.begin(message);
   }
   const hunt = () => ask({ t: 'quick' });
@@ -493,7 +516,7 @@
     const fresh = !net || net.game !== m.game;
     if (fresh) {
       for (const d of document.querySelectorAll('dialog[open]')) if (d.id !== 'rules') d.close();
-      clearTimeout(botTimer); lesson = null; delete $('app').dataset.lesson;
+      clearTimeout(botTimer); stopSeeking(); lesson = null; delete $('app').dataset.lesson;
       hunting = false; net = { game: m.game }; mode = 'free';
       idle = 0; played = 0; mine = 0; err = ''; note = ''; labels = []; slots = '';
     }
@@ -516,6 +539,10 @@
   }
   Net.on = (m) => {
     if (m.t === 'idle') hunting = false;
+    if (m.t === 'waiting' && !m.code) return seeking ? closeFound() : playMeanwhile(); // or: the player who was found left again
+    if (m.t === 'found') return openFound(m.left);
+    if (m.t === 'asking') { clearInterval(foundTimer); $(seeking ? 'foundText' : 'waitText').textContent = t('asking'); return; }
+    if (seeking && ['missed', 'error', 'offline'].includes(m.t)) { Net.leave(); return stopSeeking(m.t === 'missed' ? 'noAnswer' : 'seekEnd'); }
     if (m.t === 'waiting') {
       if (!$('online').open) openOnline();
       hunting = true; waitRoom(m.code); }
@@ -632,7 +659,10 @@
   $('create').onclick = () => ask({ t: 'create', name: myName() });
   $('join').onsubmit = (ev) => { ev.preventDefault(); const code = $('joinCode').value.trim(); if (code) ask({ t: 'join', code, name: myName() }); };
   $('cancel').onclick = () => { Net.leave(); hunting = false; openOnline(); };
-  $('toBot').onclick = () => enter('ladder', upTo());
+  $('seek').onclick = () => { Net.leave(); stopSeeking('seekEnd'); };
+  $('joinFound').onclick = () => { $('joinFound').disabled = true; Net.send({ t: 'ready' }); };
+  $('stayBot').onclick = () => { Net.leave(); stopSeeking('seekEnd'); };
+  $('found').addEventListener('cancel', (ev) => { ev.preventDefault(); $('stayBot').click(); });
   $('copy').onclick = async () => {
     $('link').select();
     try { await navigator.clipboard.writeText($('link').value); } catch { document.execCommand('copy'); }
