@@ -1,5 +1,6 @@
 # Inlines src/*.js and src/*.css into standalone pages: game.html and simulate.html (rule checks, bot balance).
-# -Server wss://NAME.up.railway.app also writes dist/index.html, the page to upload to CrazyGames (with their SDK).
+# -Server wss://NAME.up.railway.app also writes dist/index.html, the page to upload to CrazyGames (with their SDK),
+# and dist/itch/index.html, the page to upload to itch.io (no SDK).
 param([ValidatePattern('^(wss://[A-Za-z0-9.-]+)?$')][string]$Server = '')
 $src = Join-Path $PSScriptRoot 'src'
 $pages = @{ 'index.html' = 'game.html'; 'simulate.html' = 'simulate.html' }
@@ -15,7 +16,9 @@ if ($Server) {
   $game = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'game.html'))
   if (-not $game.Contains("const SERVER = '';")) { throw 'SERVER setting not found in net.js' }
   $dist = Join-Path $PSScriptRoot 'dist'
-  [void][IO.Directory]::CreateDirectory($dist)
-  [IO.File]::WriteAllText((Join-Path $dist 'index.html'), $game.Replace("const SERVER = '';", "const SERVER = '$Server';").Replace('</head>', '<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>' + "`n</head>"))
-  "built dist/index.html for $Server"
+  [void][IO.Directory]::CreateDirectory((Join-Path $dist 'itch'))
+  $game = $game.Replace("const SERVER = '';", "const SERVER = '$Server';")
+  [IO.File]::WriteAllText((Join-Path $dist 'itch\index.html'), $game)
+  [IO.File]::WriteAllText((Join-Path $dist 'index.html'), $game.Replace('</head>', '<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>' + "`n</head>"))
+  "built dist/index.html and dist/itch/index.html for $Server"
 }
