@@ -3,3 +3,4 @@
 dist/
 /simulate.html
 server/match.test.js
+store/
