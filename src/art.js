@@ -62,7 +62,7 @@ window.Art = (function () {
     text(ctx, '+' + n, (x(c) + x(c + 1)) / 2, (y(r) + y(r + 1)) / 2, u * 0.46, C.onBonus);
   }
   function text(ctx, s, x, y, size, color) {
-    ctx.fillStyle = color; ctx.font = `700 ${size}px "Segoe UI", "Malgun Gothic", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = color; ctx.font = `700 ${size}px Rubik, "Segoe UI", "Malgun Gothic", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(s, x, y + size * 0.05);
   }
   function canvas(w, h, d) {

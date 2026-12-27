@@ -7,6 +7,7 @@ foreach ($page in $pages.Keys) {
   $html = [IO.File]::ReadAllText((Join-Path $src $page))
   $html = [regex]::Replace($html, '<script src="([^"]+)"></script>', { param($m) "<script>`n" + [IO.File]::ReadAllText((Join-Path $src $m.Groups[1].Value)) + "</script>" })
   $html = [regex]::Replace($html, '<link rel="stylesheet" href="([^"]+)">', { param($m) "<style>`n" + [IO.File]::ReadAllText((Join-Path $src $m.Groups[1].Value)) + "</style>" })
+  $html = [regex]::Replace($html, 'url\("([\w-]+\.woff2)"\)', { param($m) 'url("data:font/woff2;base64,' + [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $src $m.Groups[1].Value))) + '")' })
   [IO.File]::WriteAllText((Join-Path $PSScriptRoot $pages[$page]), $html)
   "built $($pages[$page]) ($([math]::Round($html.Length / 1kb)) KB)"
 }

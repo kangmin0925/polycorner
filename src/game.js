@@ -9,7 +9,7 @@
     set(k, v) { try { localStorage.setItem('cd.' + k, JSON.stringify(v)); } catch { /* storage blocked */ } },
   };
   const NO_RECORD = { w: 0, l: 0, d: 0, time: 0 };
-  let lang = store.get('lang', (navigator.language || '').startsWith('ko') ? 'ko' : 'en');
+  let lang = store.get('lang', 'en');
   let muted = store.get('muted', false), level = store.get('level', 'normal'), theme = store.get('theme', 'basic');
   const t = (k, ...a) => { const v = window.TEXT[lang][k]; return typeof v === 'function' ? v(...a) : v; };
 
@@ -594,6 +594,7 @@
 
   A.use(theme);
   applyText();
+  if (document.fonts) document.fonts.load('700 16px Rubik').then(() => { applyText(); dirty = true; }, () => {}); // the canvas needs a redraw once the font is in
   // First visit: straight into the guided game. Afterwards the home screen offers the next opponent in one click.
   $('name').value = store.get('name', '');
   const invited = new URLSearchParams(location.search).get('room');
