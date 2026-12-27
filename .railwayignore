@@ -1,0 +1,5 @@
+# Not needed by the running server
+.claude/
+dist/
+/simulate.html
+server/match.test.js

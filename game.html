@@ -1,0 +1,1417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PolyCorner</title>
+<style>
+/* Flat and plain: light page, thin lines, solid colours. No shadows, gradients or pictures. */
+/* The colour variables come from the active theme in art.js. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--page); color: var(--ink); overflow: hidden;
+  font: 400 15px/1.45 "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+:lang(ko) { word-break: keep-all; }
+[hidden] { display: none !important; }
+h1, h2, p { margin: 0; }
+button { font: inherit; font-weight: 700; color: var(--ink); background: var(--panel); border: 2px solid var(--ink); border-radius: 0; min-height: 40px; padding: 4px 14px; cursor: pointer; }
+button:hover:not(:disabled) { background: var(--hover); }
+button:disabled { cursor: default; color: var(--soft); border-color: var(--off); background: none; }
+.main { background: var(--main); color: #fff; }
+.main:hover:not(:disabled) { background: var(--main); filter: brightness(.9); }
+nav button, .text { border: 0; background: none; padding: 4px 8px; min-height: 32px; font-weight: 400; color: var(--soft); }
+nav button:hover, .text:hover:not(:disabled) { background: none; color: var(--ink); text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--me); outline-offset: 2px; }
+
+/* ---------- layout ---------- */
+#app {
+  --low: 170px; --w: min(100vw - 40px, 100dvh - var(--low) - 62px);
+  height: 100dvh; display: grid; justify-content: center; align-content: center;
+  grid-template: "score" 34px "board" var(--w) "low" var(--low) / var(--w);
+}
+nav { position: fixed; top: 8px; left: 10px; right: 10px; display: flex; font-size: 14px; pointer-events: none; }
+nav button { pointer-events: auto; }
+#home { margin-right: auto; } [data-screen=home] #lang { margin-left: auto; }
+#score { grid-area: score; display: flex; align-items: center; font-size: 15px; color: var(--soft); }
+#board { grid-area: board; width: calc(var(--w) + 4px); height: calc(var(--w) + 4px); margin: -2px; touch-action: none; cursor: pointer; }
+#play, #result { grid-area: low; padding-top: 10px; }
+[data-screen=home] :is(#home, #restart, #score, #play, #result), [data-screen=game] :is(#menu, #result, #lang), [data-screen=result] :is(#menu, #play, #lang) { display: none; }
+
+/* ---------- match ---------- */
+.who { flex: 1; display: flex; align-items: center; gap: 7px; white-space: nowrap; min-width: 0; }
+.foe { justify-content: flex-end; }
+#timer { flex: none; padding: 0 10px; }
+#foeName { overflow: hidden; text-overflow: ellipsis; }
+.who b { font-size: 21px; font-variant-numeric: tabular-nums; }
+.me::before, .foe::after { content: ""; flex: none; width: 13px; height: 13px; border: 2px solid var(--ink); background: var(--me); }
+.foe::after { background: var(--foe); }
+.who.on { color: var(--ink); font-weight: 700; }
+#timer { font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 700; color: var(--ink); }
+#timer.low { color: var(--bad); font-weight: 700; }
+#play { display: grid; grid-template: "line line" auto "hand tools" 1fr / 1fr 96px; gap: 4px 12px; position: relative; }
+#line { grid-area: line; display: flex; align-items: flex-start; gap: 12px; min-height: 24px; font-size: 14px; }
+#status { flex: 1; color: var(--soft); }
+#status.bad { color: var(--bad); }
+#next { display: flex; gap: 9px; align-items: center; height: 22px; }
+#hand { grid-area: hand; display: grid; grid-template-columns: repeat(3, 1fr); min-height: 0; }
+#hand button { border: 0; background: none; padding: 0; display: grid; place-items: center; touch-action: none; min-width: 0; min-height: 0; }
+#hand button:hover { background: none; }
+#hand canvas { opacity: .4; }
+#hand button:hover:not(:disabled) canvas { opacity: .7; }
+#hand button[aria-pressed=true] canvas { opacity: 1; }
+#hand button.stuck canvas { opacity: .13; }
+#tools { grid-area: tools; display: grid; gap: 6px; align-content: center; }
+#tools button { padding: 2px 4px; min-height: 36px; font-size: 14px; }
+kbd { font: inherit; font-weight: 400; color: var(--soft); margin-left: 6px; }
+.touch kbd { display: none; }
+#tools #place { display: none; } .touch #tools #place { display: block; }
+#skip { position: fixed; right: 10px; bottom: 8px; font-size: 14px; }
+
+#result { text-align: center; }
+#result h2 { font-size: 24px; line-height: 1.3; }
+#result p { color: var(--soft); font-size: 14px; }
+#result div { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
+#result button { min-width: 140px; }
+
+/* ---------- home: a position from a real game next to the menu ---------- */
+#menu { display: grid; gap: 8px; } #menu div { display: grid; grid-template-columns: repeat(3, auto); gap: 8px; } #menu div button { padding: 4px 6px; }
+#timer.theirs { color: var(--soft); font-weight: 400; }
+h1 { font-size: 40px; line-height: 1.2; margin-bottom: 14px; }
+#go { min-height: 52px; font-size: 17px; }
+[data-screen=home]#app { --w: min(100dvh - 120px, 46vw, 520px); grid-template: "board menu" var(--w) / var(--w) 250px; gap: 56px; }
+[data-screen=home] #menu { grid-area: menu; align-self: center; }
+[data-screen=home] #board { cursor: default; }
+
+/* ---------- dialogs ---------- */
+dialog { border: 2px solid var(--ink); border-radius: 0; padding: 16px 20px 20px; color: var(--ink); background: var(--panel); max-width: 95vw; max-height: 95dvh; overflow: auto; }
+dialog::backdrop { background: color-mix(in srgb, var(--page) 80%, transparent); }
+dialog h2 { font-size: 19px; }
+.bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.bar .text { margin-right: -8px; }
+#ladder { width: 640px; }
+#bots { list-style: none; margin: 0; padding: 0; display: grid; grid-template: repeat(5, auto) / 1fr 1fr; grid-auto-flow: column; gap: 0 22px; }
+#bots button { width: 100%; border: 0; border-top: 1px solid var(--rule); background: none; display: grid; grid-template-columns: 24px 1fr auto; text-align: left; padding: 8px 4px; font-weight: 400; font-size: 14px; align-items: baseline; }
+#bots button:hover:not(:disabled) { background: var(--hover); }
+#bots b { font-size: 15px; } #bots .desc { grid-column: 2 / -1; color: var(--soft); font-size: 13px; }
+#bots .now { background: var(--hover); } #bots .now .mark { color: var(--ink); font-weight: 700; }
+#bots button:disabled { color: var(--soft); } #bots button:disabled .desc { color: var(--soft); }
+#free { display: flex; gap: 8px; align-items: center; border-top: 1px solid var(--rule); padding-top: 12px; }
+#free span { flex: 1; font-size: 14px; color: var(--soft); }
+#free button { min-height: 34px; }
+#rules { width: 600px; }
+#figs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+#figs figure { margin: 0; font-size: 14px; } #figs canvas { display: block; margin-bottom: 6px; max-width: 100%; }
+#rules ul { margin: 14px 0 0; padding-left: 18px; font-size: 14px; } #rules li { margin: 3px 0; }
+#themeList { display: grid; grid-template-columns: repeat(3, auto); gap: 12px; }
+#themeList button { display: grid; justify-items: center; gap: 8px; padding: 12px; border-color: transparent; }
+#themeList button[aria-pressed=true] { border-color: var(--ink); }
+input { font: inherit; color: var(--ink); background: var(--panel); border: 2px solid var(--rule); border-radius: 0; min-height: 40px; padding: 4px 10px; min-width: 0; width: 100%; -webkit-user-select: text; user-select: text; }
+input::placeholder { color: var(--soft); opacity: 1; }
+#online { width: 380px; } #lobby, #wait { display: grid; gap: 8px; }
+#lobby p { font-size: 14px; color: var(--soft); } #lobby #netError { color: var(--bad); } #netError:empty { display: none; }
+#online h3 { font-size: 15px; margin: 6px 0 0; padding-top: 12px; border-top: 1px solid var(--rule); }
+#join, #invite div { display: grid; grid-template-columns: 1fr auto; gap: 8px; } #joinCode { text-transform: uppercase; } #joinCode::placeholder { text-transform: none; }
+#code { display: block; font-size: 34px; letter-spacing: .12em; margin-bottom: 6px; } #link { font-size: 13px; }
+#quit, #away { width: 340px; } #quit div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } #quit p, #away p { margin: 6px 0 14px; } #away button { width: 100%; }
+
+/* ---------- short landscape (portal frame): pieces to the right of the board ---------- */
+@media (orientation: landscape) and (max-height: 599px) {
+  #app { --w: min(100dvh - 58px, 100vw - 380px); grid-template: "score ." 34px "board low" var(--w) / var(--w) 270px; column-gap: 28px; }
+  nav { justify-content: flex-end; } #home { margin: 0; }
+  #play, #result { padding-top: 0; }
+  #play { grid-template: "line" auto "hand" 110px "tools" auto / 1fr; align-content: center; gap: 14px; }
+  #line { flex-direction: column; } #status { min-height: 42px; }
+  #tools { grid-template-columns: 1fr 1fr; } .touch #tools { grid-template-columns: 1fr 1fr 1fr; }
+  #result { align-self: center; text-align: left; } #result div { justify-content: flex-start; } #result button { min-width: 0; flex: 1; }
+  [data-screen=home]#app { gap: 36px; }
+  dialog { padding: 10px 16px 14px; } #bots button { padding: 5px 4px; }
+}
+/* ---------- portrait ---------- */
+@media (orientation: portrait) {
+  #app, [data-screen=home]#app { --low: 246px; --w: min(100vw - 24px, 100dvh - var(--low) - 90px); grid-template: "nav" 40px "score" 38px "board" var(--w) "low" var(--low) / var(--w); gap: 0; }
+  nav { position: static; grid-area: nav; margin: 0 -8px; }
+  [data-screen=home] #menu { grid-area: low; padding-top: 18px; }
+  h1 { font-size: 32px; margin-bottom: 4px; }
+  #play { grid-template: "line" auto "hand" 104px "tools" auto / 1fr; align-content: start; gap: 8px; }
+  #status { min-height: 42px; }
+  #tools { grid-template-columns: 1fr 1fr; } .touch #tools { grid-template-columns: 1fr 1fr 1.3fr; } #tools button { min-height: 46px; font-size: 15px; }
+  #skip { position: static; justify-self: center; min-height: 24px; padding: 0; }
+  #bots { grid-template: none / 1fr; grid-auto-flow: row; } #free { flex-wrap: wrap; } #free span { flex-basis: 100%; } #free button { flex: 1; }
+  #themeList { gap: 0; justify-content: space-between; } #themeList button { padding: 6px; } #themeList canvas { width: 22vw !important; max-width: 134px; height: auto !important; }
+  #figs { grid-template-columns: 1fr; gap: 10px; } #figs figure { display: grid; grid-template-columns: 158px 1fr; gap: 12px; align-items: center; }
+}
+</style>
+</head>
+<body>
+<div id="app" data-screen="home">
+  <nav>
+    <button id="home" data-t="home"></button>
+    <button id="lang"></button>
+    <button id="restart" data-t="restart"></button>
+    <button id="help" data-t="rules"></button>
+    <button id="mute"></button>
+  </nav>
+
+  <div id="score">
+    <span class="who me"><span data-t="you"></span> <b id="s0">0</b></span>
+    <span id="timer"></span>
+    <span class="who foe"><b id="s1">0</b> <span id="foeName"></span></span>
+  </div>
+
+  <canvas id="board" tabindex="0"></canvas>
+
+  <section id="play">
+    <div id="line"><p id="status" aria-live="polite"></p><span id="next"></span></div>
+    <div id="hand"></div>
+    <div id="tools">
+      <button id="rotate"></button>
+      <button id="flip"></button>
+      <button id="place" class="main" data-t="place"></button>
+    </div>
+    <button id="skip" class="text" data-t="skip"></button>
+  </section>
+
+  <section id="result">
+    <h2 id="rTitle"></h2>
+    <p id="rInfo"></p>
+    <div><button id="again" class="main"></button><button id="other"></button></div>
+  </section>
+
+  <section id="menu">
+    <h1>PolyCorner</h1>
+    <button id="go" class="main"></button>
+    <button id="netplay" data-t="online"></button>
+    <div><button id="all" data-t="pickShort"></button><button id="practice" data-t="practice"></button><button id="theme" data-t="theme"></button></div>
+  </section>
+</div>
+
+<dialog id="ladder">
+  <div class="bar"><h2 data-t="ladder"></h2><button id="closeLadder" class="text" data-t="close"></button></div>
+  <ol id="bots"></ol>
+  <div id="free"><span data-t="free"></span><button data-level="easy" data-t="easy"></button><button data-level="normal" data-t="normal"></button><button data-level="hard" data-t="hard"></button></div>
+</dialog>
+<dialog id="rules">
+  <div class="bar"><h2 data-t="rules"></h2><button id="closeRules" class="text" data-t="close"></button></div>
+  <div id="figs"></div>
+  <ul id="ruleList"></ul>
+</dialog>
+<dialog id="themes">
+  <div class="bar"><h2 data-t="theme"></h2><button id="closeThemes" class="text" data-t="close"></button></div>
+  <div id="themeList"></div>
+</dialog>
+<dialog id="online">
+  <div class="bar"><h2 data-t="online"></h2><button id="closeOnline" class="text" data-t="close"></button></div>
+  <div id="lobby">
+    <p id="netError" role="alert"></p>
+    <button id="quick" class="main" data-t="quick"></button>
+    <p data-t="quickInfo"></p>
+    <h3 data-t="friend"></h3>
+    <p id="account" hidden></p>
+    <input id="name" maxlength="12" autocomplete="off">
+    <button id="create" data-t="create"></button>
+    <form id="join"><input id="joinCode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"><button data-t="join"></button></form>
+  </div>
+  <div id="wait" hidden>
+    <p id="waitText" aria-live="polite"></p>
+    <div id="invite"><strong id="code"></strong><div><input id="link" readonly><button id="copy" class="main"></button></div></div>
+    <button id="toBot" data-t="toBot"></button>
+    <button id="cancel" data-t="cancel"></button>
+  </div>
+</dialog>
+<dialog id="quit">
+  <h2 data-t="quitTitle"></h2>
+  <p data-t="quitText"></p>
+  <div><button id="stay" class="main" data-t="resume"></button><button id="giveUp" data-t="leave"></button></div>
+</dialog>
+<dialog id="away">
+  <h2 data-t="awayTitle"></h2>
+  <p data-t="awayText"></p>
+  <button id="back" class="main" data-t="resume"></button>
+</dialog>
+
+<script>
+// Rules + bots. No DOM: the same file can run in the browser, in Node, and later on a server.
+(function (root) {
+  'use strict';
+  const N = 15;
+  const HAND = 3;
+  const STARTS = [[4, 4], [10, 10]]; // [row, col], symmetric under a 180° turn
+
+  const SHAPES = [
+    'X', 'XX', 'XXX', 'XX/X.', 'XXXX', 'XXX/X..', 'XXX/.X.', 'XX/XX', 'XX./.XX',
+    '.XX/XX./.X.', 'XXXXX', 'XXXX/X...', 'XXX./..XX', 'XXX/XX.', 'XXX/.X./.X.', 'X.X/XXX',
+    'X../X../XXX', 'X../XX./.XX', '.X./XXX/.X.', 'XXXX/.X..', 'XX./.X./.XX',
+  ].map((s) => {
+    const cells = [];
+    s.split('/').forEach((row, r) => [...row].forEach((ch, c) => { if (ch === 'X') cells.push([r, c]); }));
+    return cells;
+  });
+
+  function normalize(cells) {
+    const r0 = Math.min(...cells.map((x) => x[0]));
+    const c0 = Math.min(...cells.map((x) => x[1]));
+    return cells.map(([r, c]) => [r - r0, c - c0]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  }
+  function makeOrient(cells) {
+    const n = normalize(cells);
+    return { cells: n, h: Math.max(...n.map((x) => x[0])) + 1, w: Math.max(...n.map((x) => x[1])) + 1 };
+  }
+  // ORIENT[shape][flip * 4 + rot]; flipping mirrors what is on screen, so rotate first, then flip.
+  const ORIENT = SHAPES.map((base) => {
+    const out = [];
+    for (let f = 0; f < 2; f++) {
+      let cur = base;
+      for (let rot = 0; rot < 4; rot++) {
+        out[f * 4 + rot] = makeOrient(f ? cur.map(([r, c]) => [r, -c]) : cur);
+        cur = cur.map(([r, c]) => [c, -r]);
+      }
+    }
+    return out;
+  });
+  const UNIQUE = ORIENT.map((list) => {
+    const seen = new Set();
+    return list.map((o, i) => [JSON.stringify(o.cells), i])
+      .filter(([k]) => !seen.has(k) && seen.add(k)).map(([, i]) => i);
+  });
+
+  const SIDES = [], DIAGS = [];
+  for (let i = 0; i < N * N; i++) {
+    const r = (i / N) | 0, c = i % N;
+    const near = (list) => list.map(([a, b]) => [r + a, c + b])
+      .filter(([a, b]) => a >= 0 && b >= 0 && a < N && b < N).map(([a, b]) => a * N + b);
+    SIDES.push(near([[-1, 0], [1, 0], [0, -1], [0, 1]]));
+    DIAGS.push(near([[-1, -1], [-1, 1], [1, -1], [1, 1]]));
+  }
+
+  function shuffle(a, rng) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = (rng() * (i + 1)) | 0;
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function makeBonus(rng) {
+    const bonus = new Int8Array(N * N);
+    const dist = (r, c, s) => Math.max(Math.abs(r - s[0]), Math.abs(c - s[1]));
+    const spots = [];
+    for (let i = 0; i < (N * N) / 2; i++) {
+      const r = (i / N) | 0, c = i % N;
+      const a = dist(r, c, STARTS[0]), b = dist(r, c, STARTS[1]);
+      if (a >= 3 && b >= 3 && Math.abs(a - b) <= 5) spots.push(i); // contested ground only
+    }
+    shuffle(spots, rng);
+    const chosen = [];
+    for (const i of spots) {
+      const twin = N * N - 1 - i;
+      const far = (j) => Math.abs(((i / N) | 0) - ((j / N) | 0)) + Math.abs((i % N) - (j % N)) >= 3;
+      if (!far(twin) || !chosen.every(far)) continue;
+      bonus[i] = bonus[twin] = chosen.length === 0 ? 5 : 3;
+      chosen.push(i, twin);
+      if (chosen.length === 8) break;
+    }
+    return bonus;
+  }
+
+  function newGame(opts = {}) {
+    const rng = opts.rng || Math.random;
+    // Pieces under 4 cells never appear in the first six, so openings stay lively.
+    const all = shuffle(SHAPES.map((_, i) => i), rng);
+    const big = all.filter((s) => SHAPES[s].length >= 4);
+    const order = big.slice(0, 6).concat(shuffle(big.slice(6).concat(all.filter((s) => SHAPES[s].length < 4)), rng));
+    const s = {
+      board: new Int8Array(N * N), piece: new Int16Array(N * N), bonus: makeBonus(rng),
+      hands: [order.slice(0, HAND), order.slice(0, HAND)],
+      queues: [order.slice(HAND), order.slice(HAND)],
+      cells: [0, 0], extra: [0, 0], started: [false, false], done: [false, false],
+      first: opts.first || 0, turn: opts.first || 0, over: false, moves: 0, swapped: false, last: null,
+    };
+    return s;
+  }
+
+  function cellsAt(shape, o, r, c) {
+    const ori = ORIENT[shape][o];
+    if (r < 0 || c < 0 || r + ori.h > N || c + ori.w > N) return null;
+    return ori.cells.map(([a, b]) => (r + a) * N + c + b);
+  }
+
+  // Why a placement is refused: 'out', 'overlap', 'side', 'start', 'corner'. Null means it is legal.
+  function problem(s, p, cells) {
+    if (!cells) return 'out';
+    const me = p + 1;
+    let touch = false;
+    for (const i of cells) if (s.board[i]) return 'overlap';
+    for (const i of cells) {
+      for (const j of SIDES[i]) if (s.board[j] === me) return 'side';
+      if (!s.started[p]) { if (i === STARTS[p][0] * N + STARTS[p][1]) touch = true; }
+      else if (!touch) for (const j of DIAGS[i]) if (s.board[j] === me) { touch = true; break; }
+    }
+    return touch ? null : s.started[p] ? 'corner' : 'start';
+  }
+  const isLegal = (s, p, cells) => problem(s, p, cells) === null;
+
+  function placements(s, p, shape, o) {
+    const out = [], ori = ORIENT[shape][o];
+    for (let r = 0; r + ori.h <= N; r++) for (let c = 0; c + ori.w <= N; c++) {
+      const cells = cellsAt(shape, o, r, c);
+      if (isLegal(s, p, cells)) out.push({ shape, o, r, c, cells });
+    }
+    return out;
+  }
+  const movesFor = (s, p, shape) => UNIQUE[shape].flatMap((o) => placements(s, p, shape, o));
+  const fits = (s, p, shape) => UNIQUE[shape].some((o) => placements(s, p, shape, o).length > 0);
+
+  function corners(s, p) {
+    if (!s.started[p]) return [STARTS[p][0] * N + STARTS[p][1]];
+    const me = p + 1, out = [];
+    for (let i = 0; i < N * N; i++) {
+      if (!s.board[i] && DIAGS[i].some((j) => s.board[j] === me) && !SIDES[i].some((j) => s.board[j] === me)) out.push(i);
+    }
+    return out;
+  }
+
+  // Makes sure player p holds something playable, swapping from the queue if needed. False = finished.
+  function prepare(s, p) {
+    s.swapped = false;
+    if (s.done[p]) return false;
+    const hand = s.hands[p], queue = s.queues[p];
+    if (hand.some((x) => x !== null && fits(s, p, x))) return true;
+    const q = queue.findIndex((x) => fits(s, p, x));
+    if (q < 0) { s.done[p] = true; return false; }
+    let slot = 0;
+    hand.forEach((x, i) => { if (hand[slot] !== null && (x === null || SHAPES[x].length > SHAPES[hand[slot]].length)) slot = i; });
+    const out = hand[slot];
+    hand[slot] = queue[q];
+    if (out === null) queue.splice(q, 1); else queue[q] = out;
+    s.swapped = true;
+    return true;
+  }
+
+  function play(s, move) {
+    const p = s.turn, slot = s.hands[p].indexOf(move.shape);
+    const cells = cellsAt(move.shape, move.o, move.r, move.c);
+    if (s.over || slot < 0 || !isLegal(s, p, cells)) return null;
+    let gained = 0;
+    s.moves++;
+    for (const i of cells) { s.board[i] = p + 1; s.piece[i] = s.moves; gained += s.bonus[i]; }
+    s.cells[p] += cells.length;
+    s.extra[p] += gained;
+    s.started[p] = true;
+    s.hands[p][slot] = s.queues[p].length ? s.queues[p].shift() : null;
+    s.last = { p, cells, gained };
+    if (prepare(s, 1 - p)) s.turn = 1 - p;
+    else if (!prepare(s, p)) s.over = true;
+    return s.last;
+  }
+  const score = (s, p) => s.cells[p] + s.extra[p];
+
+  // Who reaches each empty cell first, walking only over cells that player may still use.
+  function reach(s, p) {
+    const me = p + 1, d = new Int8Array(N * N).fill(99), q = corners(s, p);
+    for (const i of q) d[i] = 0;
+    for (let k = 0; k < q.length; k++) for (const j of SIDES[q[k]]) {
+      if (d[j] !== 99 || s.board[j] || SIDES[j].some((x) => s.board[x] === me)) continue;
+      d[j] = d[q[k]] + 1;
+      q.push(j);
+    }
+    return d;
+  }
+
+  // ---------- bots ----------
+  // size: per cell | bonus: per bonus point | center: pull to the middle early on (negative = stay home)
+  // area: own reachable ground | block: opponent's reachable ground | blunder: chance of a random move
+  // think: how many of its best moves it checks against your best reply
+  const bot = (o) => ({ size: 1, bonus: 1, center: 0.06, area: 0, block: 0, blunder: 0, noise: 0.5, think: 0, ...o });
+  const LEVELS = {
+    practice: bot({ size: -1, bonus: -2, center: -0.12 }), // first visit: small pieces, avoids bonuses, stays home
+    easy: bot({ blunder: 1 }),
+    normal: bot({}),
+    hard: bot({ area: 0.45, block: 0.45 }),
+  };
+  // Ordered by measured win rate; rerun simulate.html after changing a profile.
+  const LADDER = [
+    { id: 'pebble', bot: bot({ size: -1, bonus: 0, center: 0 }) },
+    { id: 'snail', bot: bot({ size: 0.6, bonus: 0.2, center: -0.12 }) },
+    { id: 'drifter', bot: bot({ blunder: 0.65 }) },
+    { id: 'hammer', bot: bot({ size: 3, bonus: 0.8 }) },
+    { id: 'magpie', bot: bot({ size: 0.3, bonus: 3 }) },
+    { id: 'hedge', bot: bot({ block: 0.6, bonus: 0.6 }) },
+    { id: 'gardener', bot: bot({ area: 0.5 }) },
+    { id: 'fox', bot: bot({ bonus: 1.6, area: 0.25, block: 0.35 }) },
+    { id: 'judge', bot: bot({ area: 0.45, block: 0.45, noise: 0.1, think: 3 }) },
+    { id: 'crown', bot: bot({ area: 0.45, block: 0.45, noise: 0.05, think: 10 }) },
+  ];
+
+  const clone = (s) => ({
+    ...s, board: s.board.slice(), piece: s.piece.slice(), hands: s.hands.map((x) => x.slice()), queues: s.queues.map((x) => x.slice()),
+    cells: s.cells.slice(), extra: s.extra.slice(), started: s.started.slice(), done: s.done.slice(),
+  });
+  const allMoves = (s, p) => s.hands[p].filter((x) => x !== null).flatMap((x) => movesFor(s, p, x));
+
+  function rate(s, p, m, b) {
+    let v = 0;
+    const mid = (N - 1) / 2;
+    for (const i of m.cells) {
+      v += b.size + b.bonus * s.bonus[i];
+      if (s.moves < 10) v -= (Math.abs(((i / N) | 0) - mid) + Math.abs((i % N) - mid)) * b.center;
+    }
+    if (b.area || b.block) {
+      const was = s.started[p];
+      for (const i of m.cells) s.board[i] = p + 1;
+      s.started[p] = true;
+      const mine = reach(s, p), theirs = reach(s, 1 - p);
+      for (let i = 0; i < N * N; i++) {
+        if (s.board[i]) continue;
+        const w = 1 + s.bonus[i] * 0.7;
+        if (mine[i] < theirs[i]) v += b.area * w; else if (theirs[i] < mine[i]) v -= b.block * w;
+      }
+      for (const i of m.cells) s.board[i] = 0;
+      s.started[p] = was;
+    }
+    return v;
+  }
+
+  // `who` is 'easy' | 'normal' | 'hard' or a bot profile from LADDER.
+  function chooseMove(s, who, rng = Math.random) {
+    const b = typeof who === 'string' ? LEVELS[who] : who, p = s.turn, moves = allMoves(s, p);
+    if (!moves.length) return null;
+    if (rng() < b.blunder) return moves[(rng() * moves.length) | 0];
+    const rated = moves.map((m) => ({ m, v: rate(s, p, m, b) + rng() * b.noise })).sort((x, y) => y.v - x.v);
+    if (!b.think) return rated[0].m;
+    let best = null, bestV = -Infinity;
+    for (const { m, v } of rated.slice(0, b.think)) {
+      const next = clone(s);
+      const gain = m.cells.reduce((a, i) => a + 1 + s.bonus[i], 0);
+      play(next, m);
+      // If the opponent still moves, judge the position after their best reply, seen from their side.
+      const value = next.over || next.turn === p ? v : gain - Math.max(...allMoves(next, 1 - p).map((r) => rate(next, 1 - p, r, LEVELS.hard)));
+      if (value > bestV) { bestV = value; best = m; }
+    }
+    return best;
+  }
+
+  const api = { N, HAND, STARTS, SHAPES, ORIENT, SIDES, LADDER, newGame, cellsAt, problem, isLegal, placements, movesFor, fits, corners, play, score, chooseMove };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
+})(typeof self !== 'undefined' ? self : this);
+</script>
+<script>
+window.TEXT = {
+  en: {
+    easy: 'Easy', normal: 'Normal', hard: 'Hard', you: 'You', free: 'Quick match by level', practice: 'Practice', online: 'Play online', pickShort: 'Bots', quick: 'Quick match', quickInfo: 'Play whoever is waiting right now.', friend: 'With a friend', nameHint: 'Your name (optional)', asUser: (n) => `Your friend sees you as ${n}.`, codeHint: 'Invite code', create: 'Create an invite', join: 'Join',
+    connecting: 'Connecting.', searching: 'Looking for an opponent.', waitFriend: 'Send this link to a friend. The game starts when they open it.', waitCode: 'Send this code to a friend. The game starts when they enter it.', copy: 'Copy', copied: 'Copied', toBot: 'Play a bot instead', cancel: 'Cancel', rival: 'Opponent', leave: 'Leave',
+    quitTitle: 'Leave this game?', quitText: 'Your opponent gets the win.', lost: 'Connection lost. Reconnecting.', foeAway: (s) => `Your opponent lost connection. You win if they are not back in ${s}s.`,
+    leftWon: 'Your opponent left.', leftLost: 'You were away too long.', timeWon: 'Your opponent ran out of time.', timeLost: 'You ran out of time twice in a row.', gone: 'Your opponent left.', wants: (n) => `${n} wants a rematch.`, waitFoe: 'Waiting for your opponent', newFoe: 'Find a new opponent',
+    netErrors: { offline: 'Could not reach the game server. Try again in a moment.', noroom: 'No game with that code. The invite may have expired.', full: 'That game already has two players.', busy: 'The server is full right now. Try again in a moment.', expired: 'That game is over.', moved: 'The game was opened in another window.', update: 'The server was just updated, so this game ended. You can start a new one now.' },
+    theme: 'Theme', themeNames: { basic: 'Basic', dark: 'Dark', brick: 'Brick' },
+    home: 'Home', restart: 'Restart', rules: 'How to play', close: 'Close', soundOn: 'Sound on', soundOff: 'Sound off',
+    rotate: 'Rotate', flip: 'Flip', place: 'Place', next: 'Next', again: 'Play again', resume: 'Continue', skip: 'Skip practice',
+    goFirst: 'Play', goNext: (i, n) => `Play ${i} of 10: ${n}`, goDone: 'All ten beaten',
+    board: 'Game board. Arrow keys move the piece, Enter places it.',
+    awayTitle: 'Still there?', awayText: 'Your clock ran out twice in a row, so the game is paused.',
+    start: 'Cover the ring with your first piece.', grow: 'Touch your own corners, never your own sides.',
+    yours: 'Your turn.', turnIt: 'Try rotating or flipping this piece.', stuck: 'This piece has no room. Pick another.',
+    swapped: 'Nothing fit, so one piece was swapped.', botTurn: (n) => `${n} is thinking.`,
+    botSkip: (n) => `${n} is out of moves. Keep going.`, youSkip: (n) => `You are out of moves. ${n} keeps going.`,
+    auto: 'Time ran out, so a piece was placed for you.',
+    win: 'You win!', lose: 'You lose', tie: 'Tie game', champion: 'All ten bots beaten!',
+    myTurn: 'Your turn', theirTurn: (n) => `${n}'s turn`, done: 'Game over',
+    info: (c, b, t) => `${c} cells + ${b} bonus, ${t}`,
+    record: (w, l, d) => `${w} won, ${l} lost, ${d} tied`,
+    left: (s, b) => (b === null ? `${s}s` : `extra ${b}s`),
+    ladder: 'Choose an opponent', progress: (n) => (n >= 10 ? 'All beaten. Try for bigger wins.' : `${n} of 10 beaten. Win to unlock the next.`),
+    best: (n) => `Won by ${n}`, now: 'Play', locked: 'Locked', freeFoe: (l) => `${l} bot`,
+    botFirst: 'This bot goes first.', toLadder: 'Play for real', nextBot: (n) => `Next: ${n}`, retry: 'Try again', pick: 'Choose an opponent',
+    out: 'That is outside the board.', overlap: 'That space is already taken.', side: 'Your own pieces cannot share a side. Only corners may touch.',
+    corner: 'It must touch a corner of your own pieces. Look for the dots.', mustStart: 'Your first piece must cover the ring.',
+    tips: (touch) => [
+      touch ? 'Touch the board, slide the piece over the ring, then press Place.' : 'Move the piece over the ring and click.',
+      'Now grow from a dot. Your own pieces may touch only at corners.',
+      touch ? 'Use Rotate and Flip to make a piece fit.' : 'Press Z to rotate and X to flip. The mouse wheel switches piece.',
+      'Cover a yellow cell for bonus points.',
+      'Get in the bot\'s way. Sharing a side with its pieces is fine.',
+      'Keep going until nobody can place. The higher score wins.'],
+    figs: ['Your own pieces must touch at a corner.', 'Your own pieces may never share a side.', 'Cover a yellow cell for +3 or +5 points.'],
+    list: ['Your first piece covers the ring on your side.', 'Each cell is 1 point. Sharing a side with the opponent is fine.', 'Both sides get the same pieces in the same order and hold three.', 'If nothing you hold fits, one piece is swapped for you.', 'The game ends when neither side can place. The higher score wins.', 'Mouse: wheel switches piece, Z rotates, X flips.'],
+    bots: {
+      pebble: ['Chick', 'Plays its smallest pieces first.'], snail: ['Turtle', 'Stays close to home.'], drifter: ['Frog', 'Often places without thinking.'],
+      hammer: ['Bear', 'Always plays its biggest piece.'], magpie: ['Magpie', 'Goes straight for the bonus cells.'], hedge: ['Beaver', 'Cares most about blocking you.'],
+      gardener: ['Rabbit', 'Quietly claims open ground.'], fox: ['Fox', 'Takes bonuses and cuts you off.'], judge: ['Owl', 'Weighs space and rarely slips.'], crown: ['Lion', 'Thinks about your next move too.'],
+    },
+  },
+  ko: {
+    easy: '쉬움', normal: '보통', hard: '어려움', you: '나', free: '난이도만 골라 바로 하기', practice: '연습', online: '온라인 대전', pickShort: '봇 고르기', quick: '빠른 매칭', quickInfo: '지금 기다리는 사람과 바로 대전합니다.', friend: '친구와 하기', nameHint: '이름 (선택)', asUser: (n) => `친구에게 보이는 이름: ${n}`, codeHint: '초대 코드', create: '초대 링크 만들기', join: '참가',
+    connecting: '연결하고 있습니다.', searching: '상대를 찾고 있습니다.', waitFriend: '친구에게 이 링크를 보내세요. 친구가 열면 바로 시작합니다.', waitCode: '친구에게 이 코드를 보내세요. 친구가 입력하면 바로 시작합니다.', copy: '복사', copied: '복사됨', toBot: '봇과 하기', cancel: '취소', rival: '상대', leave: '나가기',
+    quitTitle: '대전에서 나갈까요?', quitText: '나가면 상대가 이깁니다.', lost: '연결이 끊겼습니다. 다시 연결하고 있습니다.', foeAway: (s) => `상대의 연결이 끊겼습니다. ${s}초 안에 돌아오지 않으면 이깁니다.`,
+    leftWon: '상대가 나갔습니다.', leftLost: '너무 오래 자리를 비웠습니다.', timeWon: '상대의 시간이 끝났습니다.', timeLost: '두 번 연속 시간이 끝났습니다.', gone: '상대가 나갔습니다.', wants: (n) => `${n}: 한 판 더 하고 싶어 합니다.`, waitFoe: '상대를 기다리는 중', newFoe: '새 상대 찾기',
+    netErrors: { offline: '게임 서버에 연결하지 못했습니다. 잠시 뒤 다시 해 보세요.', noroom: '그 코드의 방이 없습니다. 초대가 만료됐을 수 있습니다.', full: '이미 두 명이 대전 중인 방입니다.', busy: '지금은 서버가 가득 찼습니다. 잠시 뒤 다시 해 보세요.', expired: '이미 끝난 대전입니다.', moved: '다른 창에서 이 대전을 열었습니다.', update: '서버를 업데이트해서 대전이 끝났습니다. 바로 새로 시작할 수 있습니다.' },
+    theme: '테마', themeNames: { basic: '기본', dark: '다크', brick: '브릭' },
+    home: '처음으로', restart: '다시 시작', rules: '게임 방법', close: '닫기', soundOn: '소리 켬', soundOff: '소리 끔',
+    rotate: '회전', flip: '반전', place: '놓기', next: '다음', again: '한 판 더', resume: '계속하기', skip: '연습 건너뛰기',
+    goFirst: '게임 시작', goNext: (i, n) => `게임 시작 (${i}/10 ${n})`, goDone: '10명 모두 이김',
+    board: '게임 보드. 방향키로 블록을 옮기고 Enter로 놓습니다.',
+    awayTitle: '자리에 계신가요?', awayText: '두 번 연속 시간이 끝나서 게임을 멈췄습니다.',
+    start: '첫 블록으로 동그라미 칸을 덮으세요.', grow: '내 블록끼리 꼭짓점은 닿고, 변은 닿지 않게 놓으세요.',
+    yours: '내 차례입니다.', turnIt: '이 블록을 회전하거나 반전해 보세요.', stuck: '이 블록은 놓을 곳이 없습니다. 다른 블록을 고르세요.',
+    swapped: '놓을 수 있는 블록이 없어 하나를 바꿨습니다.', botTurn: (n) => `${n}, 생각 중입니다.`,
+    botSkip: () => '상대는 더 둘 곳이 없습니다. 계속 두세요.', youSkip: () => '더 둘 곳이 없습니다. 상대가 계속 둡니다.',
+    auto: '시간이 끝나 자동으로 놓았습니다.',
+    win: '이겼어요!', lose: '졌어요', tie: '비겼습니다', champion: '봇 10명을 모두 이겼어요!',
+    myTurn: '내 차례', theirTurn: (n) => `${n} 차례`, done: '게임 끝',
+    info: (c, b, t) => `${c}칸 + 보너스 ${b}점, ${t}`,
+    record: (w, l, d) => `전적 ${w}승 ${l}패 ${d}무`,
+    left: (s, b) => (b === null ? `${s}초` : `추가 ${b}초`),
+    ladder: '상대 고르기', progress: (n) => (n >= 10 ? '모두 이겼습니다. 더 큰 점수 차에 도전해 보세요.' : `10명 중 ${n}명 격파. 이기면 다음 봇이 열립니다.`),
+    best: (n) => `${n}점 차 승리`, now: '도전', locked: '잠김', freeFoe: (l) => `${l} 봇`,
+    botFirst: '이 봇이 먼저 둡니다.', toLadder: '본 게임 시작', nextBot: (n) => `다음 상대: ${n}`, retry: '다시 도전', pick: '상대 고르기',
+    out: '보드 밖입니다.', overlap: '이미 블록이 있는 자리입니다.', side: '내 블록끼리는 변이 닿을 수 없습니다. 꼭짓점만 닿게 놓으세요.',
+    corner: '내 블록의 꼭짓점에 닿아야 합니다. 점이 있는 칸을 찾아보세요.', mustStart: '첫 블록은 동그라미 칸을 덮어야 합니다.',
+    tips: (touch) => [
+      touch ? '보드를 누른 채 움직여 동그라미를 덮고 놓기를 누르세요.' : '블록을 동그라미 위로 옮기고 클릭하세요.',
+      '이제 점이 있는 칸으로 이어 가세요. 내 블록끼리는 꼭짓점만 닿을 수 있습니다.',
+      touch ? '회전과 반전 버튼으로 블록을 자리에 맞춰 보세요.' : 'Z로 회전, X로 반전합니다. 휠을 굴리면 블록이 바뀝니다.',
+      '노란 칸을 덮으면 보너스 점수를 받습니다.',
+      '봇이 갈 길을 막아 보세요. 봇 블록과는 변이 닿아도 됩니다.',
+      '둘 다 놓을 곳이 없을 때까지 계속합니다. 점수가 높은 쪽이 이깁니다.'],
+    figs: ['내 블록끼리는 꼭짓점으로 이어야 합니다.', '내 블록끼리 변이 닿으면 안 됩니다.', '노란 칸을 덮으면 +3점이나 +5점을 받습니다.'],
+    list: ['첫 블록은 내 쪽 동그라미 칸을 덮습니다.', '한 칸에 1점입니다. 상대 블록과는 변이 닿아도 됩니다.', '둘 다 같은 블록을 같은 순서로 받고, 손에는 3개를 듭니다.', '손에 놓을 수 있는 블록이 없으면 하나를 자동으로 바꿔 줍니다.', '둘 다 놓을 곳이 없으면 끝나고, 점수가 높은 쪽이 이깁니다.', 'PC에서는 휠로 블록 변경, Z로 회전, X로 반전합니다.'],
+    bots: {
+      pebble: ['병아리', '작은 블록부터 씁니다.'], snail: ['거북이', '자기 집 근처를 떠나지 않습니다.'], drifter: ['개구리', '생각 없이 둘 때가 많습니다.'],
+      hammer: ['곰', '늘 가장 큰 블록부터 놓습니다.'], magpie: ['까치', '보너스 칸만 노립니다.'], hedge: ['비버', '길을 막는 데 집중합니다.'],
+      gardener: ['토끼', '조용히 빈 땅을 넓힙니다.'], fox: ['여우', '보너스를 챙기면서 길도 끊습니다.'], judge: ['부엉이', '공간을 따지고 실수가 적습니다.'], crown: ['사자', '상대의 다음 수까지 생각합니다.'],
+    },
+  },
+};
+</script>
+<script>
+// The site the game is embedded in. Only the CrazyGames build loads their SDK (see build.ps1); everywhere else this does nothing.
+window.Site = (function () {
+  'use strict';
+  const sdk = window.CrazyGames && window.CrazyGames.SDK;
+  let game = null, room = null, playing = false;
+  const codeOf = (params) => { const c = params && params.room != null ? String(params.room).trim().toUpperCase() : ''; return /^[A-Z0-9]{5}$/.test(c) ? c : null; };
+  const safely = (f) => { try { return f(); } catch (e) { console.warn('CrazyGames SDK:', e); return null; } }; // the SDK must never stop the game
+
+  // Resolves to { room, instant } once the SDK answers. Never rejects.
+  const ready = !sdk ? Promise.resolve({}) : Promise.resolve().then(() => sdk.init()).then(() => {
+    if (sdk.environment === 'disabled') return {};
+    game = sdk.game;
+    safely(() => game.addJoinRoomListener((params) => { const c = codeOf(params); if (c) api.onJoin(c); }));
+    if (room) report();
+    if (playing) safely(() => game.gameplayStart());
+    const mute = (s) => { api.muted = !!(s && s.muteAudio); api.onChange(); };
+    safely(() => mute(game.settings));
+    safely(() => game.addSettingsChangeListener(mute));
+    return Promise.race([account(), new Promise((r) => setTimeout(r, 1000))]); // an invited player should join under their name
+  }).then((off) => {
+    if (off) return off;
+    return { room: safely(() => codeOf(game.inviteParams)), instant: !!safely(() => game.isInstantMultiplayer) };
+  }).catch((e) => { console.warn('CrazyGames SDK:', e); return {}; });
+
+  async function account() {
+    try {
+      const user = sdk.user, named = (u) => { api.name = (u && u.username) || null; api.onChange(); };
+      if (!user.isUserAccountAvailable) return;
+      user.addAuthListener(named); // logging in; logging out reloads the page
+      named(await user.getUser());
+    } catch (e) { console.warn('CrazyGames SDK:', e); }
+  }
+  function report() { if (game) safely(() => game.updateRoom({ roomId: room.code, isJoinable: room.open, inviteParams: { room: room.code } })); }
+  const api = {
+    present: !!sdk, ready, onJoin() {}, onChange() {},
+    name: null, // the player's CrazyGames username
+    muted: false, // the site's own sound switch, stronger than ours
+    playing(on) { // true while a game is being played, false in menus, dialogs and on the result
+      if (on === playing) return;
+      playing = on;
+      if (game) safely(() => (on ? game.gameplayStart() : game.gameplayStop()));
+    },
+    inRoom(code, open) { room = { code, open }; report(); },
+    left() { if (room && game) safely(() => game.leftRoom()); room = null; },
+    async link(code) { // null when there is no SDK to make one
+      try { return (await ready, game && (await game.inviteLink({ room: code }))) || null; } catch (e) { console.warn('CrazyGames SDK:', e); return null; }
+    },
+  };
+  return api;
+})();
+</script>
+<script>
+// The connection to server/server.js. Reconnects by itself while a match or an open invite is running.
+window.Net = (function () {
+  'use strict';
+  const SERVER = ''; // set to wss://... when the page is hosted somewhere other than the game server
+  const url = (SERVER || (location.protocol.startsWith('http') ? location.origin.replace(/^http/, 'ws') : 'ws://localhost:8787')) + '/play';
+  const saved = { get: () => { try { return sessionStorage.getItem('cd.seat'); } catch { return null; } }, set: (v) => { try { if (v) sessionStorage.setItem('cd.seat', v); else sessionStorage.removeItem('cd.seat'); } catch { /* storage blocked */ } } };
+  let ws = null, token = null, room = null, seated = false, tries = 0, timer, quiet = false;
+  const api = { apart: !!SERVER, on() {}, begin, send, leave, restore, get room() { return room; }, savedRoom: () => (saved.get() || '').split(' ')[1] || null };
+
+  function open(first) {
+    clearTimeout(timer);
+    let me;
+    try { me = ws = new WebSocket(url); } catch { return api.on({ t: 'offline' }); }
+    me.onopen = () => me.send(JSON.stringify(first));
+    me.onmessage = (ev) => {
+      if (ws !== me) return;
+      const m = JSON.parse(ev.data);
+      if (m.t === 'you') { token = m.token; return; }
+      if (m.t === 'state' || (m.t === 'waiting' && m.code)) { if (m.code) room = m.code; seated = true; tries = 0; quiet = false; saved.set(room ? token + ' ' + room : token); }
+      if (m.t === 'error') { seated = false; saved.set(null); if (quiet) { quiet = false; return api.on({ t: 'idle' }); } }
+      api.on(m);
+    };
+    me.onclose = () => {
+      if (ws !== me) return;
+      ws = null;
+      if (quiet) { quiet = false; return api.on({ t: 'idle' }); }
+      if (!seated) return api.on({ t: 'offline' });
+      if (++tries > 20) { seated = false; saved.set(null); return api.on({ t: 'offline' }); }
+      api.on({ t: 'lost' });
+      timer = setTimeout(() => open({ t: 'resume', token }), 1500);
+    };
+  }
+  function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+  function begin(m) { seated = false; room = m.code ? String(m.code).trim().toUpperCase() : null; if (ws && ws.readyState === 1) send(m); else open(m); } // quick, create or join
+  function leave() {
+    Site.left();
+    clearTimeout(timer); send({ t: 'leave' });
+    const old = ws; ws = null; seated = false; token = room = null; tries = 0; saved.set(null);
+    if (old) old.close();
+  }
+  function restore() { [token, room = null] = (saved.get() || '').split(' '); if (token) { quiet = true; open({ t: 'resume', token }); } return !!token; } // after a page reload
+  return api;
+})();
+</script>
+<script>
+// Flat 2D drawing. A theme is only a set of colours plus a few switches, so adding one means adding an entry here.
+window.Art = (function () {
+  'use strict';
+  const THEMES = {
+    // board: page, shade, line, bold | blocks: edge, me, foe, bonus, onBonus, ghost, off | interface: ink, soft, panel, hover, rule, main, bad
+    basic: {
+      page: '#f8f8f8', shade: '#e3e7ee', line: '#8a91a5', bold: '#4c5470', edge: '#1c2440', me: '#2f6ff2', foe: '#ff7f50', bonus: '#ffd95a', onBonus: '#1c2440', ghost: '#a9c2fb', ghostEdge: '#5f7fc9', off: '#b9bfcc',
+      ink: '#1c2440', soft: '#69718a', panel: '#ffffff', hover: '#e6ebf5', rule: '#ccd1db', main: '#2f6ff2', bad: '#c4161c',
+    },
+    dark: {
+      page: '#15181f', shade: '#1f242e', line: '#363d4c', bold: '#667089', edge: '#0c0e13', me: '#4d8dff', foe: '#ff8a5c', bonus: '#e9bd3d', onBonus: '#15181f', ghost: '#2b4a80', ghostEdge: '#4d8dff', off: '#4a5264',
+      ink: '#eceff5', soft: '#a0a8ba', panel: '#1c2029', hover: '#2a303d', rule: '#363d4c', main: '#2f6ff2', bad: '#ff8080',
+    },
+    brick: { // pieces are single bricks with round studs; the board is a baseplate
+      page: '#dfe3e6', shade: '#dfe3e6', line: '#dfe3e6', bold: '#8d979e', peg: '#c9cfd3', edge: '#1e2328', me: '#1668c7', foe: '#d8322b', bonus: '#f7c51e', onBonus: '#1e2328', ghost: '#8fb6e2', ghostEdge: '#1668c7', off: '#a9b1b7',
+      join: true, stud: 'rgba(255,255,255,.24)', plain: true, around: '#ffffff',
+      ink: '#1e2328', soft: '#5f6970', panel: '#ffffff', hover: '#eceff1', rule: '#cdd3d7', main: '#1668c7', bad: '#c4161c',
+    },
+  };
+  let C = THEMES.basic;
+  function use(id) {
+    C = THEMES[id] || THEMES.basic;
+    const css = document.documentElement.style;
+    for (const k of ['ink', 'soft', 'panel', 'hover', 'rule', 'main', 'bad', 'me', 'foe', 'off']) css.setProperty('--' + k, C[k]);
+    css.setProperty('--page', C.around || C.page);
+    css.colorScheme = id === 'dark' ? 'dark' : 'light';
+  }
+
+  // Every line is snapped to whole pixels, so x(i) is the pixel position of grid line i.
+  const snap = (u, o = 0) => (i) => Math.round(o + i * u);
+
+  function grid(ctx, rows, cols, x, y, d) {
+    ctx.fillStyle = C.page; ctx.fillRect(x(0), y(0), x(cols) - x(0), y(rows) - y(0));
+    ctx.fillStyle = C.shade;
+    for (let r = 0; r < rows; r += 3) for (let c = 0; c < cols; c += 3) if ((r + c) % 2) ctx.fillRect(x(c), y(r), x(Math.min(cols, c + 3)) - x(c), y(Math.min(rows, r + 3)) - y(r));
+    if (C.peg) for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) disc(ctx, r, c, x, y, 0.3, C.peg);
+    for (const bold of [false, true]) {
+      if (C.plain && !bold) continue;
+      const w = Math.max(1, Math.round(d * (bold ? 2 : 1))), h = w >> 1;
+      ctx.fillStyle = bold ? C.bold : C.line;
+      for (let c = 0; c <= cols; c++) if ((c % 3 === 0 || c === cols) === bold && (!C.plain || c % cols === 0)) ctx.fillRect(x(c) - h, y(0) - h, w, y(rows) - y(0) + w);
+      for (let r = 0; r <= rows; r++) if ((r % 3 === 0 || r === rows) === bold && (!C.plain || r % rows === 0)) ctx.fillRect(x(0) - h, y(r) - h, x(cols) - x(0) + w, w);
+    }
+  }
+  function disc(ctx, r, c, x, y, size, color) {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc((x(c) + x(c + 1)) / 2, (y(r) + y(r + 1)) / 2, size * (x(c + 1) - x(c)), 0, 7); ctx.fill();
+  }
+  function cells(ctx, list, x, y, d, fill, edge = C.edge) { // one piece: [[row, col]...]
+    const w = Math.max(1, Math.round(d * 2)), h = w >> 1, has = new Set(list.map(([r, c]) => r * 99 + c));
+    for (const [r, c] of list) { ctx.fillStyle = edge; ctx.fillRect(x(c) - h, y(r) - h, x(c + 1) - x(c) + w, y(r + 1) - y(r) + w); }
+    for (const [r, c] of list) {
+      const right = C.join && has.has(r * 99 + c + 1) ? w : 0, down = C.join && has.has(r * 99 + 99 + c) ? w : 0;
+      const X = x(c) - h + w, Y = y(r) - h + w, W = x(c + 1) - x(c) - w, H = y(r + 1) - y(r) - w;
+      ctx.fillStyle = fill; ctx.fillRect(X, Y, W + right, H); ctx.fillRect(X, Y, W, H + down);
+      if (right && down && has.has(r * 99 + 100 + c)) ctx.fillRect(X, Y, W + right, H + down);
+      if (C.stud && fill !== C.off) disc(ctx, r, c, x, y, 0.29, C.stud);
+    }
+  }
+  function bonus(ctx, r, c, x, y, d, n) {
+    const w = Math.max(1, Math.round(d)), u = x(c + 1) - x(c);
+    ctx.fillStyle = C.bonus; ctx.fillRect(x(c) + w, y(r) + w, u - w, y(r + 1) - y(r) - w);
+    text(ctx, '+' + n, (x(c) + x(c + 1)) / 2, (y(r) + y(r + 1)) / 2, u * 0.46, C.onBonus);
+  }
+  function text(ctx, s, x, y, size, color) {
+    ctx.fillStyle = color; ctx.font = `700 ${size}px "Segoe UI", "Malgun Gothic", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(s, x, y + size * 0.05);
+  }
+  function canvas(w, h, d) {
+    const el = document.createElement('canvas');
+    el.width = Math.round(w * d); el.height = Math.round(h * d); el.style.width = w + 'px'; el.style.height = h + 'px';
+    return el;
+  }
+
+  function piece(list, px, fill, edge) {
+    const d = window.devicePixelRatio || 1, w = Math.max(...list.map((q) => q[1])) + 1, h = Math.max(...list.map((q) => q[0])) + 1;
+    const el = canvas(w * px + 2, h * px + 2, d), at = snap(px * d, d);
+    cells(el.getContext('2d'), list, at, at, d, fill, edge);
+    return el;
+  }
+
+  // Rule pictures.
+  function figure(kind) {
+    const d = window.devicePixelRatio || 1, px = 26, el = canvas(6 * px + 2, 3 * px + 2, d), ctx = el.getContext('2d'), at = snap(px * d, d);
+    grid(ctx, 3, 6, at, at, d);
+    const P = { corner: [[[1, 1], [1, 2], [0, 1]], [[2, 3], [2, 4]]], side: [[[0, 1], [1, 1], [1, 2]], [[1, 3], [1, 4]]], star: [[[1, 1], [1, 2], [1, 3]]] }[kind];
+    for (const one of P) cells(ctx, one, at, at, d, C.me);
+    if (kind === 'star') { bonus(ctx, 1, 4, at, at, d, 3); bonus(ctx, 0, 0, at, at, d, 5); }
+    ctx.lineWidth = 3 * d; ctx.strokeStyle = kind === 'corner' ? '#fff' : '#d3202a';
+    if (kind === 'corner') { ctx.fillStyle = '#fff'; ctx.strokeStyle = C.edge; ctx.lineWidth = 2 * d; ctx.beginPath(); ctx.arc(at(3), at(2), 5 * d, 0, 7); ctx.fill(); ctx.stroke(); }
+    if (kind === 'side') { ctx.lineWidth = 5 * d; ctx.beginPath(); ctx.moveTo(at(3), at(1)); ctx.lineTo(at(3), at(2)); ctx.stroke(); }
+    return el;
+  }
+
+  // A small board that shows what a theme looks like.
+  function sample(id) {
+    const was = C, d = window.devicePixelRatio || 1, px = 22, el = canvas(6 * px + 2, 6 * px + 2, d), ctx = el.getContext('2d'), at = snap(px * d, d);
+    C = THEMES[id];
+    grid(ctx, 6, 6, at, at, d);
+    bonus(ctx, 4, 1, at, at, d, 3);
+    cells(ctx, [[0, 0], [0, 1], [1, 1]], at, at, d, C.me); cells(ctx, [[2, 2], [3, 2], [2, 3]], at, at, d, C.me);
+    cells(ctx, [[5, 3], [5, 4], [5, 5], [4, 4]], at, at, d, C.foe); cells(ctx, [[3, 5], [2, 5], [1, 5]], at, at, d, C.foe);
+    C = was;
+    return el;
+  }
+
+  return { get C() { return C; }, THEMES, use, sample, snap, grid, cells, bonus, text, piece, figure };
+})();
+</script>
+<script>
+// Game flow and input. Rules live in engine.js, words in text.js, looks in art.js + style.css.
+(function () {
+  'use strict';
+  const E = window.Engine, A = window.Art, N = E.N, $ = (id) => document.getElementById(id);
+  const TURN = 20, BANK = 30, ME = 0, FOE = 1, LAST = E.LADDER.length - 1;
+
+  const store = {
+    get(k, d) { try { return JSON.parse(localStorage.getItem('cd.' + k)) ?? d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem('cd.' + k, JSON.stringify(v)); } catch { /* storage blocked */ } },
+  };
+  const NO_RECORD = { w: 0, l: 0, d: 0, time: 0 };
+  let lang = store.get('lang', (navigator.language || '').startsWith('ko') ? 'ko' : 'en');
+  let muted = store.get('muted', false), level = store.get('level', 'normal'), theme = store.get('theme', 'basic');
+  const t = (k, ...a) => { const v = window.TEXT[lang][k]; return typeof v === 'function' ? v(...a) : v; };
+
+  // A match is always two seats: ME and FOE.
+  // screen: 'home' | 'game' | 'result'
+  // net: the online match, or null when playing a bot. The server owns the board, the clock and the result.
+  // mode: 'practice' (guided, untimed) | 'ladder' (ten bots in order) | 'free'
+  let screen = 'home', mode = 'ladder', stage = 0, first = ME;
+  let g, sel = -1, ori = 0, oris = [0, 0, 0], aim = null, ghost = null, legal = [], anyLegal = false;
+  let clock = TURN, bank = BANK, idle = 0, played = 0, mine = 0, note = '', err = '', keyboard = false;
+  let net = null, hunting = false, botTimer, dirty = true, labels = [];
+
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const isTouch = () => document.body.classList.contains('touch');
+  const setTouch = (on) => document.body.classList.toggle('touch', on);
+  setTouch(matchMedia('(pointer: coarse)').matches);
+
+  const myTurn = () => screen === 'game' && !g.over && g.turn === ME && !(net && (net.sent || net.lost));
+  const dialogOpen = () => ['rules', 'away', 'ladder', 'themes', 'online', 'quit'].some((d) => $(d).open);
+  const paused = () => document.hidden || dialogOpen();
+  const playerName = () => Site.name || store.get('name', '');
+  const timed = () => !!net || (mode !== 'practice' && g.started[ME]); // the very first piece is untimed too
+  const upTo = () => Math.min(store.get('cleared', 0), LAST);
+  const botText = (i) => t('bots')[E.LADDER[i].id];
+  const foeId = () => (mode === 'practice' ? 'easy' : mode === 'free' ? level : E.LADDER[stage].id);
+  const foeName = () => (net ? net.foe || t('rival') : mode === 'practice' ? t('freeFoe', t('easy')) : mode === 'free' ? t('freeFoe', t(level)) : botText(stage)[0]);
+  const brain = () => (mode === 'practice' ? 'practice' : mode === 'free' ? level : E.LADDER[stage].bot);
+  const botStarts = (i) => i >= 5; // moving first is worth a few points, so later bots get it
+  const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
+
+  // ---------- sound ----------
+  let audio;
+  function tone(freq, at, len, type = 'triangle', vol = 0.13, to = freq) {
+    const o = audio.createOscillator(), v = audio.createGain(), s = audio.currentTime + at;
+    o.type = type; o.frequency.setValueAtTime(freq, s); o.frequency.exponentialRampToValueAtTime(to, s + len);
+    v.gain.setValueAtTime(vol, s); v.gain.exponentialRampToValueAtTime(0.001, s + len);
+    o.connect(v).connect(audio.destination); o.start(s); o.stop(s + len + 0.02);
+  }
+  function sound(kind) {
+    if (muted || Site.muted) return;
+    try {
+      audio ||= new AudioContext();
+      if (kind === 'snap') { tone(260, 0, 0.09, 'sine', 0.35, 90); tone(1500, 0, 0.025, 'square', 0.05, 700); }
+      if (kind === 'foe') { tone(190, 0, 0.1, 'sine', 0.28, 80); tone(1000, 0, 0.02, 'square', 0.03, 500); }
+      if (kind === 'star') [660, 880, 1320].forEach((x, i) => tone(x, 0.06 + i * 0.07, 0.16));
+      if (kind === 'no') tone(170, 0, 0.12, 'triangle', 0.16, 130);
+      if (kind === 'pick') tone(520, 0, 0.04, 'sine', 0.08);
+      if (kind === 'win') [523, 659, 784, 1047].forEach((x, i) => tone(x, i * 0.12, 0.26));
+      if (kind === 'lose') [330, 262].forEach((x, i) => tone(x, i * 0.18, 0.3));
+    } catch { /* no audio */ }
+  }
+
+  // ---------- flow ----------
+  function seeded(a) { // a fixed board for the practice game
+    return () => { a = (a + 0x6d2b79f5) | 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+  }
+  function show(name) { screen = name; $('app').dataset.screen = name; }
+  function fresh(opts) {
+    clearTimeout(botTimer);
+    g = E.newGame(opts);
+    bank = BANK; idle = 0; played = 0; mine = 0; err = ''; note = ''; labels = [];
+  }
+
+  function goHome() {
+    quitOnline();
+    if ($('ladder').open) $('ladder').close();
+    fresh({ rng: seeded(21) }); // the picture on the home screen: a position between two bots
+    for (let i = 0, rng = seeded(4); i < 17 && !g.over; i++) E.play(g, E.chooseMove(g, 'hard', rng));
+    show('home'); renderHome(); dirty = true;
+  }
+  function enter(m, i = stage) {
+    quitOnline();
+    if (m !== 'practice') store.set('taught', true);
+    mode = m; stage = i;
+    if ($('ladder').open) $('ladder').close();
+    start();
+  }
+  function start() {
+    let opener = ME;
+    if (mode === 'ladder') opener = botStarts(stage) ? FOE : ME;
+    if (mode === 'free') { opener = first; first = 1 - first; }
+    show('game');
+    fresh({ first: opener, rng: mode === 'practice' ? seeded(7) : Math.random });
+    if (mode === 'ladder') note = botText(stage)[1] + (opener === FOE ? ' ' + t('botFirst') : '');
+    renderNames(); beginTurn();
+  }
+
+  function beginTurn() {
+    clock = TURN;
+    ghost = null; aim = null; legal = []; ori = 0; oris = [0, 0, 0]; sel = -1;
+    if (g.over) { render(); return finish(); }
+    if (myTurn()) {
+      sel = g.hands[ME].findIndex((x) => x !== null && E.fits(g, ME, x));
+      if (g.swapped) note = t('swapped');
+      analyse();
+    } else if (!net) schedule();
+    render();
+  }
+  function schedule() {
+    clearTimeout(botTimer);
+    botTimer = setTimeout(() => {
+      if (paused()) return schedule();
+      commit(E.chooseMove(g, brain()));
+    }, 800);
+  }
+
+  function commit(move) {
+    const p = g.turn, done = E.play(g, move);
+    if (!done) return false;
+    landed(done, p);
+    beginTurn();
+    return true;
+  }
+  function landed(done, p) {
+    if (p === ME) { note = ''; mine++; }
+    err = '';
+    const now = performance.now(), n = done.cells.length;
+    const x = done.cells.reduce((a, i) => a + (i % N) + 0.5, 0) / n, y = done.cells.reduce((a, i) => a + ((i / N) | 0) + 0.5, 0) / n;
+    labels.push({ at: now, x, y, text: '+' + (n + done.gained) });
+    sound(p === ME ? 'snap' : 'foe');
+    if (done.gained) sound('star');
+  }
+  function explain() {
+    const why = E.problem(g, ME, ghost.cells);
+    err = why === 'start' ? 'mustStart' : why;
+    sound('no'); renderStatus();
+  }
+  function placeGhost() {
+    if (!myTurn() || !ghost) return;
+    if (!ghost.ok) return explain();
+    const move = { shape: g.hands[ME][sel], o: ori, r: ghost.r, c: ghost.c };
+    if (net) { net.sent = true; dirty = true; return Net.send({ t: 'move', n: g.moves, ...move }); } // the server answers with the new board
+    idle = 0;
+    commit(move);
+  }
+
+  const outcome = () => (net && net.result ? [1, -1, 0][net.result.winner < 0 ? 2 : net.result.winner] : E.score(g, ME) - E.score(g, FOE));
+  function finish() {
+    const d = outcome();
+    if (net) { /* online games are not part of the bot record */ } else if (mode === 'practice') store.set('taught', true);
+    else {
+      const rec = store.get('record', NO_RECORD);
+      rec[d > 0 ? 'w' : d < 0 ? 'l' : 'd']++;
+      rec.time += played;
+      store.set('record', rec);
+    }
+    if (mode === 'ladder' && d > 0) {
+      const best = store.get('best', {}), id = E.LADDER[stage].id;
+      best[id] = Math.max(best[id] || 0, d);
+      store.set('best', best);
+      store.set('cleared', Math.max(store.get('cleared', 0), stage + 1));
+    }
+    // Leave the finished board in view for a moment before the result card.
+    botTimer = setTimeout(() => {
+      sound(d > 0 ? 'win' : 'lose');
+      show('result');
+      render(); renderResult();
+      $('again').focus({ preventScroll: true });
+    }, 1000);
+  }
+
+  // ---------- selection and aiming ----------
+  function analyse() {
+    const shape = g.hands[ME][sel];
+    legal = shape == null ? [] : E.placements(g, ME, shape, ori);
+    anyLegal = legal.length > 0 || (shape != null && E.fits(g, ME, shape));
+    updateGhost();
+  }
+  function select(i) {
+    if (!myTurn() || g.hands[ME][i] == null) return;
+    if (i !== sel) { err = ''; oris[sel] = ori; sel = i; ori = oris[i]; analyse(); sound('pick'); } // each piece keeps its rotation this turn
+    render();
+  }
+  function turnPiece(kind) {
+    if (!myTurn()) return;
+    // On screen: rotate is always clockwise, flip is always left-right.
+    const f = ori >> 2, r = ori & 3;
+    ori = kind === 'flip' ? (1 - f) * 4 + r : f * 4 + ((r + (f ? 3 : 1)) & 3);
+    err = '';
+    analyse(); sound('pick'); render();
+  }
+  function updateGhost() {
+    dirty = true;
+    const shape = g.hands[ME][sel];
+    if (!aim || shape == null || !myTurn()) { ghost = null; return; }
+    const o = E.ORIENT[shape][ori], fr = aim.y - o.h / 2, fc = aim.x - o.w / 2;
+    const clamp = (v, hi) => Math.max(0, Math.min(hi, Math.round(v)));
+    let r = clamp(fr, N - o.h), c = clamp(fc, N - o.w);
+    let ok = legal.some((m) => m.r === r && m.c === c);
+    if (!ok && aim.snap) {
+      let best = 1.3;
+      for (const m of legal) {
+        const d = Math.hypot(m.r - fr, m.c - fc);
+        if (d < best) { best = d; r = m.r; c = m.c; ok = true; }
+      }
+    }
+    ghost = { r, c, ok, cells: E.cellsAt(shape, ori, r, c) };
+    $('place').disabled = !ok;
+    if (ok) err = '';
+  }
+  function aimAt(ev) {
+    const b = board.getBoundingClientRect(), k = N / (b.width - 4), touch = ev.pointerType !== 'mouse';
+    const x = (ev.clientX - b.left - 2) * k, y = (ev.clientY - b.top - 2) * k - (touch ? 2.1 : 0); // keep the piece above the finger
+    const inside = x > -0.6 && y > -1.6 && x < N + 0.6 && y < N + 0.6;
+    keyboard = false;
+    aim = inside ? { x, y, snap: true } : touch ? aim : null;
+    updateGhost(); renderStatus();
+    return inside;
+  }
+
+  // ---------- board ----------
+  const board = $('board'), ctx = board.getContext('2d');
+  function draw(now) {
+    const d = window.devicePixelRatio || 1, px = Math.round(board.clientWidth * d);
+    if (!px || !g) return;
+    if (board.width !== px) board.width = board.height = px;
+    const m = 2 * d, u = (px - 2 * m) / N, at = A.snap(u, m), rc = (i) => [(i / N) | 0, i % N]; // m: room for the outer line
+    ctx.clearRect(0, 0, px, px);
+    A.grid(ctx, N, N, at, at, d);
+    for (let i = 0; i < N * N; i++) if (g.bonus[i] && !g.board[i]) A.bonus(ctx, ...rc(i), at, at, d, g.bonus[i]);
+    const dot = (i, r, ring) => {
+      const [y, x] = rc(i); ctx.beginPath(); ctx.arc((at(x) + at(x + 1)) / 2, (at(y) + at(y + 1)) / 2, r * u, 0, 7);
+      if (ring) { ctx.strokeStyle = ring; ctx.lineWidth = 0.13 * u; ctx.stroke(); } else ctx.fill();
+    };
+    E.STARTS.forEach(([r, c], p) => { if (!g.started[p]) dot(r * N + c, 0.27, p === ME ? A.C.me : A.C.foe); });
+    const pieces = {};
+    for (let i = 0; i < N * N; i++) if (g.board[i]) (pieces[g.piece[i]] ||= []).push(i);
+    for (const id in pieces) A.cells(ctx, pieces[id].map(rc), at, at, d, g.board[pieces[id][0]] === ME + 1 ? A.C.me : A.C.foe);
+    if (screen === 'game' && g.last && g.last.p === FOE) { ctx.fillStyle = '#fff'; g.last.cells.forEach((i) => dot(i, 0.11)); } // the opponent's latest piece
+
+    if (myTurn() || (net && net.sent)) {
+      // Dots only while looking for a spot; a valid preview speaks for itself.
+      if (!(ghost && ghost.ok) && g.started[ME]) {
+        const usable = new Set(legal.flatMap((q) => q.cells));
+        ctx.fillStyle = A.C.me;
+        for (const i of E.corners(g, ME)) if (!g.bonus[i] && usable.has(i)) dot(i, 0.13);
+      }
+      if (ghost && ghost.cells) { ctx.globalAlpha = ghost.ok ? 1 : 0.6; A.cells(ctx, ghost.cells.map(rc), at, at, d, ghost.ok ? A.C.ghost : A.C.off, ghost.ok ? A.C.ghostEdge : A.C.soft); ctx.globalAlpha = 1; }
+    }
+    labels = labels.filter((q) => now - q.at < 800);
+    for (const q of labels) { // points just scored
+      const k = (now - q.at) / 800, x = m + Math.max(1, Math.min(N - 1, q.x)) * u, y = m + Math.max(0.8, q.y - (still.matches ? 0 : k * 0.8)) * u;
+      ctx.globalAlpha = 1 - k ** 3; ctx.lineJoin = 'round'; ctx.lineWidth = 0.3 * u; ctx.strokeStyle = A.C.panel;
+      ctx.font = `700 ${1.05 * u}px "Segoe UI", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.strokeText(q.text, x, y + 1.05 * u * 0.05); A.text(ctx, q.text, x, y, 1.05 * u, A.C.ink);
+      ctx.globalAlpha = 1;
+    }
+    dirty = labels.length > 0;
+  }
+
+  // ---------- panels ----------
+  function renderStatus() {
+    if (screen !== 'game') return;
+    const foe = foeName();
+    let s;
+    if (g.turn === FOE) s = g.done[ME] ? t('youSkip', foe) : t('botTurn', foe);
+    else if (!anyLegal) s = t('stuck');
+    else if (!legal.length) s = t('turnIt');
+    else if (g.done[FOE]) s = t('botSkip', foe);
+    else if (mode === 'practice') s = t('tips', isTouch())[Math.min(mine, 5)];
+    else if (!g.started[ME]) s = t('start');
+    else s = g.moves < 6 ? t('grow') : t('yours');
+    if (net && g.over) s = '';
+    else if (net && !net.here) s = t('foeAway', Math.max(0, Math.ceil((net.until - performance.now()) / 1000)));
+    if (note) s = note + ' ' + s;
+    if (net && net.lost) s = t('lost');
+    if (err) s = t(err);
+    $('status').classList.toggle('bad', !!err);
+    if ($('status').textContent !== s) $('status').textContent = s;
+  }
+  let slots = '';
+  const fit = (cells, room, max) => Math.floor(Math.min(max, room[0] / (Math.max(...cells.map((x) => x[1])) + 1), room[1] / (Math.max(...cells.map((x) => x[0])) + 1)));
+  function render() {
+    dirty = true;
+    if (screen === 'home' || !g) return;
+    $('s0').textContent = E.score(g, ME); $('s1').textContent = E.score(g, FOE);
+    document.querySelector('.me').classList.toggle('on', !g.over && g.turn === ME);
+    document.querySelector('.foe').classList.toggle('on', !g.over && g.turn === FOE);
+    renderClock();
+    if (screen !== 'game') return;
+    const slot = $('hand').firstElementChild, room = [slot.clientWidth - 14, slot.clientHeight - 8];
+    const key = JSON.stringify([g.hands[ME], g.queues[ME].length, sel, ori, oris, myTurn(), g.moves, room]);
+    if (key !== slots) {
+      slots = key;
+      $('next').replaceChildren(...g.queues[ME].slice(0, 3).map((x) => { const c = E.ORIENT[x][0].cells; return A.piece(c, fit(c, [60, 20], 7), A.C.off, A.C.off); }));
+      // One cell size for the whole hand, so pieces compare at a glance.
+      const shapes = g.hands[ME].map((x, i) => (x === null ? null : E.ORIENT[x][myTurn() ? (i === sel ? ori : oris[i]) : 0].cells));
+      const px = Math.min(...g.hands[ME].filter((x) => x !== null).map((x) => { const o = E.ORIENT[x][0], n = Math.max(o.w, o.h); return Math.floor(Math.min(24, Math.min(...room) / Math.min(n, 4), room[0] / n, room[1] / n)); }));
+      [...$('hand').children].forEach((el, i) => {
+        const x = g.hands[ME][i];
+        el.disabled = x === null;
+        el.classList.toggle('stuck', x !== null && !E.fits(g, ME, x));
+        el.setAttribute('aria-pressed', myTurn() && i === sel);
+        el.replaceChildren(...(x === null ? [] : [A.piece(shapes[i], px, A.C.me)]));
+      });
+    }
+    $('place').disabled = !(ghost && ghost.ok);
+    $('rotate').disabled = $('flip').disabled = !myTurn();
+    renderStatus();
+  }
+  function renderClock() {
+    const run = (myTurn() && timed()) || (net && !g.over), over = clock <= 0, s = run ? t('left', Math.ceil(clock), over ? Math.ceil(bank) : null) : '';
+    if ($('timer').textContent !== s) $('timer').textContent = s;
+    $('timer').classList.toggle('low', !!run && g.turn === ME && clock < 5);
+    $('timer').classList.toggle('theirs', g.turn === FOE);
+  }
+  function renderNames() {
+    $('foeName').textContent = foeName();
+    $('skip').hidden = !!net || mode !== 'practice';
+    $('restart').hidden = !!net;
+  }
+  function renderHome() {
+    $('go').textContent = !store.get('taught', false) || store.get('cleared', 0) > LAST ? t('goFirst') : t('goNext', upTo() + 1, botText(upTo())[0]);
+  }
+  function renderResult() {
+    const a = E.score(g, ME), b = E.score(g, FOE), d = outcome(), won = d > 0, up = !net && mode === 'ladder' && won, act = (id, label, fn) => { $(id).textContent = label; $(id).onclick = fn; };
+    $('rTitle').textContent = up && stage === LAST ? t('champion') : won ? t('win') : d < 0 ? t('lose') : t('tie');
+    $('rInfo').textContent = t('info', g.cells[ME], g.extra[ME], mmss(played));
+    $('again').disabled = false;
+    if (net) {
+      const why = net.result.why === 'score' ? '' : t(net.result.why + (won ? 'Won' : 'Lost')), more = net.gone ? t('gone') : net.wants ? t('wants', foeName()) : '';
+      $('rInfo').textContent = [why, !why && t('info', g.cells[ME], g.extra[ME], mmss(played)), more !== why && more].filter(Boolean).join(' ');
+      if (net.gone) act('again', t('newFoe'), () => { goHome(); openOnline(); hunt(); });
+      else { act('again', t(net.asked ? 'waitFoe' : 'again'), () => { net.asked = true; Net.send({ t: 'again' }); renderResult(); }); $('again').disabled = !!net.asked; }
+      return act('other', t('leave'), goHome);
+    }
+    if (mode === 'practice') act('again', t('toLadder'), () => enter('ladder', upTo()));
+    else if (up && stage < LAST) act('again', t('nextBot', botText(stage + 1)[0]), () => enter('ladder', stage + 1));
+    else act('again', t(mode === 'ladder' && !won ? 'retry' : 'again'), start);
+    if (mode === 'practice' || (up && stage < LAST)) act('other', t('again'), start);
+    else act('other', t('pick'), openLadder);
+  }
+  function openLadder() {
+    const cleared = store.get('cleared', 0), best = store.get('best', {});
+    $('bots').replaceChildren(...E.LADDER.map((l, i) => {
+      const li = document.createElement('li'), b = document.createElement('button'), [name, desc] = botText(i);
+      const mark = i < cleared ? t('best', best[l.id] || 1) : i === cleared ? t('now') : t('locked');
+      b.innerHTML = `<span>${i + 1}</span><b>${name}</b><span class="mark">${mark}</span><span class="desc">${desc}</span>`;
+      b.disabled = i > cleared;
+      b.classList.toggle('now', i === Math.min(cleared, LAST));
+      b.onclick = () => enter('ladder', i);
+      li.append(b);
+      return li;
+    }));
+    $('ladder').showModal();
+    $('bots').querySelector('.now').focus({ focusVisible: false });
+  }
+  function setTheme(id) {
+    theme = id; store.set('theme', id); A.use(id);
+    slots = ''; applyText(); render();
+  }
+  function openThemes() {
+    $('themeList').replaceChildren(...Object.keys(A.THEMES).map((id) => {
+      const b = document.createElement('button'), n = document.createElement('span');
+      n.textContent = t('themeNames')[id]; b.append(A.sample(id), n);
+      b.setAttribute('aria-pressed', id === theme);
+      b.onclick = () => { setTheme(id); $('themeList').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)); };
+      return b;
+    }));
+    if (!$('themes').open) $('themes').showModal();
+  }
+  function applyText() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-t]').forEach((n) => { n.textContent = t(n.dataset.t); });
+    $('ruleList').innerHTML = t('list').map((x) => `<li>${x}</li>`).join('');
+    $('figs').replaceChildren(...['corner', 'side', 'star'].map((k, i) => {
+      const f = document.createElement('figure'), c = document.createElement('figcaption');
+      c.textContent = t('figs')[i]; f.append(A.figure(k), c); return f;
+    }));
+    $('lang').textContent = lang === 'ko' ? 'English' : '한국어';
+    $('rotate').innerHTML = `${t('rotate')}<kbd>Z</kbd>`;
+    $('flip').innerHTML = `${t('flip')}<kbd>X</kbd>`;
+    $('mute').textContent = t(muted || Site.muted ? 'soundOff' : 'soundOn'); $('mute').disabled = Site.muted;
+    $('name').hidden = !!Site.name; $('account').hidden = !Site.name; $('account').textContent = Site.name ? t('asUser', Site.name) : '';
+    board.setAttribute('aria-label', t('board'));
+    $('name').placeholder = t('nameHint'); $('joinCode').placeholder = t('codeHint'); $('name').setAttribute('aria-label', t('nameHint')); $('joinCode').setAttribute('aria-label', t('codeHint'));
+  }
+
+  // ---------- online ----------
+  function quitOnline() { if (net || hunting) Net.leave(); net = null; hunting = false; if ($('online').open) $('online').close(); if ($('quit').open) $('quit').close(); }
+  function openOnline(problem = '') {
+    $('wait').hidden = true; $('lobby').hidden = false; $('netError').textContent = problem;
+    if (!$('online').open) $('online').showModal();
+  }
+  function waitRoom(code) {
+    $('lobby').hidden = true; $('wait').hidden = false; $('invite').hidden = !code; $('toBot').hidden = !!code;
+    $('waitText').textContent = t(!code ? 'searching' : Net.apart ? 'waitCode' : 'waitFriend');
+    if (code) Site.inRoom(code, true);
+    if (code) { $('code').textContent = code; $('link').value = location.protocol.startsWith('http') && !Net.apart ? location.origin + location.pathname + '?room=' + code : code; $('copy').textContent = t('copy'); }
+    if (code && Site.present) Site.link(code).then((link) => { if (link && $('code').textContent === code) { $('link').value = link; $('waitText').textContent = t('waitFriend'); } });
+  }
+  function joinRoom(code) { // from an invite link, or from the site while something else is open
+    if (code === Net.room && (net || hunting)) return;
+    for (const d of document.querySelectorAll('dialog[open]')) d.close();
+    goHome(); openOnline(); ask({ t: 'join', code, name: playerName() });
+  }
+  Site.onJoin = joinRoom;
+  Site.onChange = () => applyText();
+  function ask(message) {
+    hunting = true; $('netError').textContent = ''; $('lobby').hidden = true; $('wait').hidden = false; $('invite').hidden = $('toBot').hidden = true;
+    $('waitText').textContent = t('connecting'); Net.begin(message);
+  }
+  const hunt = () => ask({ t: 'quick' });
+  const myName = () => { if (!Site.name) store.set('name', $('name').value.trim()); return playerName(); };
+
+  function receive(m) {
+    const fresh = !net || net.game !== m.game;
+    if (fresh) {
+      for (const d of document.querySelectorAll('dialog[open]')) if (d.id !== 'rules') d.close();
+      clearTimeout(botTimer);
+      hunting = false; net = { game: m.game }; mode = 'free';
+      idle = 0; played = 0; mine = 0; err = ''; note = ''; labels = []; slots = '';
+    }
+    const before = fresh ? m.g.moves : g.moves, ended = !fresh && g.over;
+    g = m.g;
+    Object.assign(net, { foe: m.foe, here: m.here, sent: false, lost: false, result: m.result, at: performance.now(), left: m.left, bank: m.bank });
+    if (m.here) net.until = 0; else if (!net.until) net.until = performance.now() + 30000;
+    if (ended) return;
+    if (fresh) { if (Net.room) Site.inRoom(Net.room, false); show('game'); renderNames(); sound('star'); }
+    if (g.moves > before && g.last) {
+      landed(g.last, g.last.p);
+      if (m.auto && g.last.p === ME) note = t('auto');
+    }
+    beginTurn(); tickOnline();
+  }
+  function tickOnline() { // the server's clock, counted down locally between messages
+    const gone = (performance.now() - net.at) / 1000;
+    clock = Math.max(0, net.left - gone);
+    bank = Math.max(0, net.bank - Math.max(0, gone - net.left));
+  }
+  Net.on = (m) => {
+    if (m.t === 'idle') hunting = false;
+    if (m.t === 'waiting') {
+      if (!$('online').open) openOnline();
+      hunting = true; waitRoom(m.code); }
+    if (m.t === 'state') receive(m);
+    if (m.t === 'error' || m.t === 'offline') { Site.left(); net = null; hunting = false; if (screen !== 'home') goHome(); openOnline(t('netErrors')[m.why || 'offline']); }
+    if (m.t === 'lost' && !net) $('waitText').textContent = t('lost');
+    if (!net) return;
+    if (m.t === 'foe') { net.here = m.here; net.until = m.here ? 0 : performance.now() + m.left * 1000; }
+    if (m.t === 'lost') { net.lost = true; aim = ghost = null; }
+    if (m.t === 'gone') net.gone = true;
+    if (m.t === 'again') net.wants = true;
+    if (screen === 'result') renderResult(); else if (m.t !== 'state') render();
+  };
+
+  // ---------- clock ----------
+  let before = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.5, (now - before) / 1000);
+    before = now;
+    Site.playing(screen === 'game' && !g.over && !dialogOpen());
+    if (net && screen === 'game' && !g.over) {
+      played += dt;
+      if (!net.lost) { tickOnline(); renderClock(); }
+      if (!net.here) renderStatus();
+    } else if (screen === 'game' && !g.over && !paused()) {
+      if (g.started[ME]) played += dt;
+      if (myTurn() && timed()) {
+        if (clock > 0) clock -= dt; else bank -= dt;
+        renderClock();
+        if (clock <= 0 && bank <= 0) {
+          bank = 0; idle++;
+          commit(E.chooseMove(g, 'normal'));
+          if (!g.over) { note = t('auto'); renderStatus(); }
+          if (idle >= 2 && !g.over) { idle = 0; bank = BANK; $('away').showModal(); }
+        }
+      }
+    }
+    if (dirty) draw(now);
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- input ----------
+  for (let i = 0; i < E.HAND; i++) {
+    const b = document.createElement('button');
+    let from = null, dragging = false;
+    b.setAttribute('aria-label', `${i + 1}`);
+    b.addEventListener('pointerdown', (ev) => {
+      setTouch(ev.pointerType !== 'mouse');
+      if (ev.button || !myTurn()) return;
+      select(i); from = [ev.clientX, ev.clientY]; dragging = false;
+      b.setPointerCapture(ev.pointerId);
+    });
+    b.addEventListener('pointermove', (ev) => {
+      if (!from) return;
+      if (!dragging && Math.hypot(ev.clientX - from[0], ev.clientY - from[1]) > 8) dragging = true;
+      if (dragging) aimAt(ev);
+    });
+    b.addEventListener('pointerup', (ev) => {
+      if (dragging && from && aimAt(ev) && ev.pointerType === 'mouse') placeGhost();
+      from = null; dragging = false;
+    });
+    b.addEventListener('pointercancel', () => { from = null; dragging = false; });
+    b.addEventListener('click', () => select(i));
+    $('hand').append(b);
+  }
+  board.addEventListener('pointerdown', (ev) => {
+    if (ev.button || !myTurn()) return;
+    setTouch(ev.pointerType !== 'mouse');
+    if (ev.pointerType !== 'mouse') board.setPointerCapture(ev.pointerId);
+    aimAt(ev);
+    if (ev.pointerType === 'mouse') placeGhost();
+  });
+  board.addEventListener('pointerup', (ev) => { if (ev.pointerType !== 'mouse' && ghost && !ghost.ok) explain(); });
+  board.addEventListener('pointermove', (ev) => { if (screen === 'game' && (ev.pointerType === 'mouse' || ev.buttons)) aimAt(ev); });
+  board.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse' && !keyboard) { aim = null; updateGhost(); } });
+  // Wheel over the board or hand: next / previous playable piece. Small trackpad deltas add up to one step.
+  let wheelSum = 0, wheelAt = 0;
+  const onWheel = (ev) => {
+    if (ev.ctrlKey || screen !== 'game') return; // ctrl + wheel is browser zoom
+    ev.preventDefault();
+    if (!myTurn() || paused()) return;
+    const now = performance.now(), step = ev.deltaMode ? ev.deltaY * 40 : ev.deltaY;
+    if (now - wheelAt > 250 || step * wheelSum < 0) wheelSum = 0;
+    wheelAt = now;
+    wheelSum += step;
+    if (Math.abs(wheelSum) < 50) return;
+    const dir = Math.sign(wheelSum);
+    wheelSum = 0;
+    for (let k = 1; k < E.HAND; k++) {
+      const i = (sel + dir * k + E.HAND * k) % E.HAND, x = g.hands[ME][i];
+      if (x !== null && E.fits(g, ME, x)) { select(i); return; }
+    }
+  };
+  board.addEventListener('wheel', onWheel, { passive: false });
+  $('hand').addEventListener('wheel', onWheel, { passive: false });
+
+  $('rotate').onclick = () => turnPiece('rotate');
+  $('flip').onclick = () => turnPiece('flip');
+  $('place').onclick = placeGhost;
+  $('home').onclick = () => { if (net && !g.over) $('quit').showModal(); else goHome(); };
+  $('stay').onclick = () => $('quit').close();
+  $('giveUp').onclick = goHome;
+  $('netplay').onclick = () => openOnline();
+  $('closeOnline').onclick = () => $('online').close();
+  $('online').addEventListener('close', () => { if (hunting) { Net.leave(); hunting = false; } });
+  $('quick').onclick = hunt;
+  $('create').onclick = () => ask({ t: 'create', name: myName() });
+  $('join').onsubmit = (ev) => { ev.preventDefault(); const code = $('joinCode').value.trim(); if (code) ask({ t: 'join', code, name: myName() }); };
+  $('cancel').onclick = () => { Net.leave(); hunting = false; openOnline(); };
+  $('toBot').onclick = () => enter('ladder', upTo());
+  $('copy').onclick = async () => {
+    $('link').select();
+    try { await navigator.clipboard.writeText($('link').value); } catch { document.execCommand('copy'); }
+    $('copy').textContent = t('copied');
+  };
+  $('restart').onclick = start;
+  $('all').onclick = openLadder;
+  $('go').onclick = () => (store.get('taught', false) ? enter('ladder', upTo()) : enter('practice'));
+  $('skip').onclick = () => enter('ladder', upTo());
+  $('practice').onclick = () => enter('practice');
+  document.querySelectorAll('[data-level]').forEach((b) => { b.onclick = () => { level = b.dataset.level; store.set('level', level); enter('free'); }; });
+  $('help').onclick = () => $('rules').showModal();
+  $('closeRules').onclick = () => $('rules').close();
+  $('theme').onclick = openThemes;
+  $('closeThemes').onclick = () => $('themes').close();
+  $('closeLadder').onclick = () => $('ladder').close();
+  $('back').onclick = () => $('away').close();
+  $('mute').onclick = () => { muted = !muted; store.set('muted', muted); applyText(); };
+  $('lang').onclick = () => { lang = lang === 'ko' ? 'en' : 'ko'; store.set('lang', lang); applyText(); renderHome(); };
+
+  const ARROWS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+  addEventListener('keydown', (ev) => {
+    if (!myTurn() || paused() || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    const is = (k) => ev.key.toLowerCase() === k || ev.code === 'Key' + k.toUpperCase(); // code covers the Korean IME
+    if (is('z')) turnPiece('rotate');
+    else if (is('x')) turnPiece('flip');
+    else if ('123'.includes(ev.key)) select(ev.key - 1);
+    else if (ARROWS[ev.key]) {
+      ev.preventDefault();
+      const o = E.ORIENT[g.hands[ME][sel]][ori], d = ARROWS[ev.key];
+      const at = ghost ? [ghost.c + d[0], ghost.r + d[1]] : [E.STARTS[0][1], E.STARTS[0][0]];
+      const lim = (v, hi) => Math.max(0, Math.min(hi, v));
+      keyboard = true;
+      aim = { x: lim(at[0], N - o.w) + o.w / 2, y: lim(at[1], N - o.h) + o.h / 2, snap: false };
+      updateGhost(); $('place').disabled = !ghost.ok;
+    } else if (ev.key === 'Enter' && ev.target.tagName !== 'BUTTON') placeGhost();
+  });
+  new ResizeObserver(() => { dirty = true; }).observe(board);
+  addEventListener('resize', render);
+
+  A.use(theme);
+  applyText();
+  // First visit: straight into the guided game. Afterwards the home screen offers the next opponent in one click.
+  $('name').value = store.get('name', '');
+  const invited = new URLSearchParams(location.search).get('room');
+  if (invited) history.replaceState(null, '', location.pathname);
+  function begin({ room, instant }) {
+    if (room && room !== Net.savedRoom()) joinRoom(room);
+    else if (Net.restore()) { goHome(); hunting = true; } // the page was reloaded during a match
+    else if (instant) { goHome(); openOnline(); ask({ t: 'create', name: playerName() }); } // "play with friends" on the site
+    else if (store.get('taught', false)) goHome(); else enter('practice');
+  }
+  if (invited || !Site.present) begin({ room: invited });
+  else { // give the site a moment to say how the game was opened
+    goHome();
+    let begun = false;
+    const once = (how) => {
+      const idle = screen === 'home' && !document.querySelector('dialog[open]') && !hunting;
+      if (!begun && idle) begin(how); else if (how.room) joinRoom(how.room);
+      begun = true;
+    };
+    setTimeout(() => { if (!begun) once({}); }, 2500);
+    Site.ready.then(once);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

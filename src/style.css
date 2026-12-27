@@ -1,0 +1,138 @@
+/* Flat and plain: light page, thin lines, solid colours. No shadows, gradients or pictures. */
+/* The colour variables come from the active theme in art.js. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--page); color: var(--ink); overflow: hidden;
+  font: 400 15px/1.45 "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+:lang(ko) { word-break: keep-all; }
+[hidden] { display: none !important; }
+h1, h2, p { margin: 0; }
+button { font: inherit; font-weight: 700; color: var(--ink); background: var(--panel); border: 2px solid var(--ink); border-radius: 0; min-height: 40px; padding: 4px 14px; cursor: pointer; }
+button:hover:not(:disabled) { background: var(--hover); }
+button:disabled { cursor: default; color: var(--soft); border-color: var(--off); background: none; }
+.main { background: var(--main); color: #fff; }
+.main:hover:not(:disabled) { background: var(--main); filter: brightness(.9); }
+nav button, .text { border: 0; background: none; padding: 4px 8px; min-height: 32px; font-weight: 400; color: var(--soft); }
+nav button:hover, .text:hover:not(:disabled) { background: none; color: var(--ink); text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--me); outline-offset: 2px; }
+
+/* ---------- layout ---------- */
+#app {
+  --low: 170px; --w: min(100vw - 40px, 100dvh - var(--low) - 62px);
+  height: 100dvh; display: grid; justify-content: center; align-content: center;
+  grid-template: "score" 34px "board" var(--w) "low" var(--low) / var(--w);
+}
+nav { position: fixed; top: 8px; left: 10px; right: 10px; display: flex; font-size: 14px; pointer-events: none; }
+nav button { pointer-events: auto; }
+#home { margin-right: auto; } [data-screen=home] #lang { margin-left: auto; }
+#score { grid-area: score; display: flex; align-items: center; font-size: 15px; color: var(--soft); }
+#board { grid-area: board; width: calc(var(--w) + 4px); height: calc(var(--w) + 4px); margin: -2px; touch-action: none; cursor: pointer; }
+#play, #result { grid-area: low; padding-top: 10px; }
+[data-screen=home] :is(#home, #restart, #score, #play, #result), [data-screen=game] :is(#menu, #result, #lang), [data-screen=result] :is(#menu, #play, #lang) { display: none; }
+
+/* ---------- match ---------- */
+.who { flex: 1; display: flex; align-items: center; gap: 7px; white-space: nowrap; min-width: 0; }
+.foe { justify-content: flex-end; }
+#timer { flex: none; padding: 0 10px; }
+#foeName { overflow: hidden; text-overflow: ellipsis; }
+.who b { font-size: 21px; font-variant-numeric: tabular-nums; }
+.me::before, .foe::after { content: ""; flex: none; width: 13px; height: 13px; border: 2px solid var(--ink); background: var(--me); }
+.foe::after { background: var(--foe); }
+.who.on { color: var(--ink); font-weight: 700; }
+#timer { font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 700; color: var(--ink); }
+#timer.low { color: var(--bad); font-weight: 700; }
+#play { display: grid; grid-template: "line line" auto "hand tools" 1fr / 1fr 96px; gap: 4px 12px; position: relative; }
+#line { grid-area: line; display: flex; align-items: flex-start; gap: 12px; min-height: 24px; font-size: 14px; }
+#status { flex: 1; color: var(--soft); }
+#status.bad { color: var(--bad); }
+#next { display: flex; gap: 9px; align-items: center; height: 22px; }
+#hand { grid-area: hand; display: grid; grid-template-columns: repeat(3, 1fr); min-height: 0; }
+#hand button { border: 0; background: none; padding: 0; display: grid; place-items: center; touch-action: none; min-width: 0; min-height: 0; }
+#hand button:hover { background: none; }
+#hand canvas { opacity: .4; }
+#hand button:hover:not(:disabled) canvas { opacity: .7; }
+#hand button[aria-pressed=true] canvas { opacity: 1; }
+#hand button.stuck canvas { opacity: .13; }
+#tools { grid-area: tools; display: grid; gap: 6px; align-content: center; }
+#tools button { padding: 2px 4px; min-height: 36px; font-size: 14px; }
+kbd { font: inherit; font-weight: 400; color: var(--soft); margin-left: 6px; }
+.touch kbd { display: none; }
+#tools #place { display: none; } .touch #tools #place { display: block; }
+#skip { position: fixed; right: 10px; bottom: 8px; font-size: 14px; }
+
+#result { text-align: center; }
+#result h2 { font-size: 24px; line-height: 1.3; }
+#result p { color: var(--soft); font-size: 14px; }
+#result div { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
+#result button { min-width: 140px; }
+
+/* ---------- home: a position from a real game next to the menu ---------- */
+#menu { display: grid; gap: 8px; } #menu div { display: grid; grid-template-columns: repeat(3, auto); gap: 8px; } #menu div button { padding: 4px 6px; }
+#timer.theirs { color: var(--soft); font-weight: 400; }
+h1 { font-size: 40px; line-height: 1.2; margin-bottom: 14px; }
+#go { min-height: 52px; font-size: 17px; }
+[data-screen=home]#app { --w: min(100dvh - 120px, 46vw, 520px); grid-template: "board menu" var(--w) / var(--w) 250px; gap: 56px; }
+[data-screen=home] #menu { grid-area: menu; align-self: center; }
+[data-screen=home] #board { cursor: default; }
+
+/* ---------- dialogs ---------- */
+dialog { border: 2px solid var(--ink); border-radius: 0; padding: 16px 20px 20px; color: var(--ink); background: var(--panel); max-width: 95vw; max-height: 95dvh; overflow: auto; }
+dialog::backdrop { background: color-mix(in srgb, var(--page) 80%, transparent); }
+dialog h2 { font-size: 19px; }
+.bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.bar .text { margin-right: -8px; }
+#ladder { width: 640px; }
+#bots { list-style: none; margin: 0; padding: 0; display: grid; grid-template: repeat(5, auto) / 1fr 1fr; grid-auto-flow: column; gap: 0 22px; }
+#bots button { width: 100%; border: 0; border-top: 1px solid var(--rule); background: none; display: grid; grid-template-columns: 24px 1fr auto; text-align: left; padding: 8px 4px; font-weight: 400; font-size: 14px; align-items: baseline; }
+#bots button:hover:not(:disabled) { background: var(--hover); }
+#bots b { font-size: 15px; } #bots .desc { grid-column: 2 / -1; color: var(--soft); font-size: 13px; }
+#bots .now { background: var(--hover); } #bots .now .mark { color: var(--ink); font-weight: 700; }
+#bots button:disabled { color: var(--soft); } #bots button:disabled .desc { color: var(--soft); }
+#free { display: flex; gap: 8px; align-items: center; border-top: 1px solid var(--rule); padding-top: 12px; }
+#free span { flex: 1; font-size: 14px; color: var(--soft); }
+#free button { min-height: 34px; }
+#rules { width: 600px; }
+#figs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+#figs figure { margin: 0; font-size: 14px; } #figs canvas { display: block; margin-bottom: 6px; max-width: 100%; }
+#rules ul { margin: 14px 0 0; padding-left: 18px; font-size: 14px; } #rules li { margin: 3px 0; }
+#themeList { display: grid; grid-template-columns: repeat(3, auto); gap: 12px; }
+#themeList button { display: grid; justify-items: center; gap: 8px; padding: 12px; border-color: transparent; }
+#themeList button[aria-pressed=true] { border-color: var(--ink); }
+input { font: inherit; color: var(--ink); background: var(--panel); border: 2px solid var(--rule); border-radius: 0; min-height: 40px; padding: 4px 10px; min-width: 0; width: 100%; -webkit-user-select: text; user-select: text; }
+input::placeholder { color: var(--soft); opacity: 1; }
+#online { width: 380px; } #lobby, #wait { display: grid; gap: 8px; }
+#lobby p { font-size: 14px; color: var(--soft); } #lobby #netError { color: var(--bad); } #netError:empty { display: none; }
+#online h3 { font-size: 15px; margin: 6px 0 0; padding-top: 12px; border-top: 1px solid var(--rule); }
+#join, #invite div { display: grid; grid-template-columns: 1fr auto; gap: 8px; } #joinCode { text-transform: uppercase; } #joinCode::placeholder { text-transform: none; }
+#code { display: block; font-size: 34px; letter-spacing: .12em; margin-bottom: 6px; } #link { font-size: 13px; }
+#quit, #away { width: 340px; } #quit div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } #quit p, #away p { margin: 6px 0 14px; } #away button { width: 100%; }
+
+/* ---------- short landscape (portal frame): pieces to the right of the board ---------- */
+@media (orientation: landscape) and (max-height: 599px) {
+  #app { --w: min(100dvh - 58px, 100vw - 380px); grid-template: "score ." 34px "board low" var(--w) / var(--w) 270px; column-gap: 28px; }
+  nav { justify-content: flex-end; } #home { margin: 0; }
+  #play, #result { padding-top: 0; }
+  #play { grid-template: "line" auto "hand" 110px "tools" auto / 1fr; align-content: center; gap: 14px; }
+  #line { flex-direction: column; } #status { min-height: 42px; }
+  #tools { grid-template-columns: 1fr 1fr; } .touch #tools { grid-template-columns: 1fr 1fr 1fr; }
+  #result { align-self: center; text-align: left; } #result div { justify-content: flex-start; } #result button { min-width: 0; flex: 1; }
+  [data-screen=home]#app { gap: 36px; }
+  dialog { padding: 10px 16px 14px; } #bots button { padding: 5px 4px; }
+}
+/* ---------- portrait ---------- */
+@media (orientation: portrait) {
+  #app, [data-screen=home]#app { --low: 246px; --w: min(100vw - 24px, 100dvh - var(--low) - 90px); grid-template: "nav" 40px "score" 38px "board" var(--w) "low" var(--low) / var(--w); gap: 0; }
+  nav { position: static; grid-area: nav; margin: 0 -8px; }
+  [data-screen=home] #menu { grid-area: low; padding-top: 18px; }
+  h1 { font-size: 32px; margin-bottom: 4px; }
+  #play { grid-template: "line" auto "hand" 104px "tools" auto / 1fr; align-content: start; gap: 8px; }
+  #status { min-height: 42px; }
+  #tools { grid-template-columns: 1fr 1fr; } .touch #tools { grid-template-columns: 1fr 1fr 1.3fr; } #tools button { min-height: 46px; font-size: 15px; }
+  #skip { position: static; justify-self: center; min-height: 24px; padding: 0; }
+  #bots { grid-template: none / 1fr; grid-auto-flow: row; } #free { flex-wrap: wrap; } #free span { flex-basis: 100%; } #free button { flex: 1; }
+  #themeList { gap: 0; justify-content: space-between; } #themeList button { padding: 6px; } #themeList canvas { width: 22vw !important; max-width: 134px; height: auto !important; }
+  #figs { grid-template-columns: 1fr; gap: 10px; } #figs figure { display: grid; grid-template-columns: 158px 1fr; gap: 12px; align-items: center; }
+}

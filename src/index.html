@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PolyCorner</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" data-screen="home">
+  <nav>
+    <button id="home" data-t="home"></button>
+    <button id="lang"></button>
+    <button id="restart" data-t="restart"></button>
+    <button id="help" data-t="rules"></button>
+    <button id="mute"></button>
+  </nav>
+
+  <div id="score">
+    <span class="who me"><span data-t="you"></span> <b id="s0">0</b></span>
+    <span id="timer"></span>
+    <span class="who foe"><b id="s1">0</b> <span id="foeName"></span></span>
+  </div>
+
+  <canvas id="board" tabindex="0"></canvas>
+
+  <section id="play">
+    <div id="line"><p id="status" aria-live="polite"></p><span id="next"></span></div>
+    <div id="hand"></div>
+    <div id="tools">
+      <button id="rotate"></button>
+      <button id="flip"></button>
+      <button id="place" class="main" data-t="place"></button>
+    </div>
+    <button id="skip" class="text" data-t="skip"></button>
+  </section>
+
+  <section id="result">
+    <h2 id="rTitle"></h2>
+    <p id="rInfo"></p>
+    <div><button id="again" class="main"></button><button id="other"></button></div>
+  </section>
+
+  <section id="menu">
+    <h1>PolyCorner</h1>
+    <button id="go" class="main"></button>
+    <button id="netplay" data-t="online"></button>
+    <div><button id="all" data-t="pickShort"></button><button id="practice" data-t="practice"></button><button id="theme" data-t="theme"></button></div>
+  </section>
+</div>
+
+<dialog id="ladder">
+  <div class="bar"><h2 data-t="ladder"></h2><button id="closeLadder" class="text" data-t="close"></button></div>
+  <ol id="bots"></ol>
+  <div id="free"><span data-t="free"></span><button data-level="easy" data-t="easy"></button><button data-level="normal" data-t="normal"></button><button data-level="hard" data-t="hard"></button></div>
+</dialog>
+<dialog id="rules">
+  <div class="bar"><h2 data-t="rules"></h2><button id="closeRules" class="text" data-t="close"></button></div>
+  <div id="figs"></div>
+  <ul id="ruleList"></ul>
+</dialog>
+<dialog id="themes">
+  <div class="bar"><h2 data-t="theme"></h2><button id="closeThemes" class="text" data-t="close"></button></div>
+  <div id="themeList"></div>
+</dialog>
+<dialog id="online">
+  <div class="bar"><h2 data-t="online"></h2><button id="closeOnline" class="text" data-t="close"></button></div>
+  <div id="lobby">
+    <p id="netError" role="alert"></p>
+    <button id="quick" class="main" data-t="quick"></button>
+    <p data-t="quickInfo"></p>
+    <h3 data-t="friend"></h3>
+    <p id="account" hidden></p>
+    <input id="name" maxlength="12" autocomplete="off">
+    <button id="create" data-t="create"></button>
+    <form id="join"><input id="joinCode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"><button data-t="join"></button></form>
+  </div>
+  <div id="wait" hidden>
+    <p id="waitText" aria-live="polite"></p>
+    <div id="invite"><strong id="code"></strong><div><input id="link" readonly><button id="copy" class="main"></button></div></div>
+    <button id="toBot" data-t="toBot"></button>
+    <button id="cancel" data-t="cancel"></button>
+  </div>
+</dialog>
+<dialog id="quit">
+  <h2 data-t="quitTitle"></h2>
+  <p data-t="quitText"></p>
+  <div><button id="stay" class="main" data-t="resume"></button><button id="giveUp" data-t="leave"></button></div>
+</dialog>
+<dialog id="away">
+  <h2 data-t="awayTitle"></h2>
+  <p data-t="awayText"></p>
+  <button id="back" class="main" data-t="resume"></button>
+</dialog>
+
+<script src="engine.js"></script>
+<script src="text.js"></script>
+<script src="site.js"></script>
+<script src="net.js"></script>
+<script src="art.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
