@@ -145,3 +145,4 @@ input::placeholder { color: var(--soft); opacity: 1; }
   #themeList { gap: 0; justify-content: space-between; } #themeList button { padding: 6px; } #themeList canvas { width: 22vw !important; max-width: 134px; height: auto !important; }
   #figs { grid-template-columns: 1fr; gap: 10px; } #figs figure { display: grid; grid-template-columns: 158px 1fr; gap: 12px; align-items: center; }
 }
+[data-lesson] :is(#score, #next, #rotate, #flip) { visibility: hidden; }

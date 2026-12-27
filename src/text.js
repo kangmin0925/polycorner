@@ -33,6 +33,10 @@ window.TEXT = {
       'Cover a yellow cell for bonus points.',
       'Get in the bot\'s way. Sharing a side with its pieces is fine.',
       'Keep going until nobody can place. The higher score wins.'],
+    lessons: (touch) => [
+      touch ? 'Your pieces connect at the corners. Slide this one to the marked spot, then press Place.' : 'Your pieces connect at the corners. Click the marked spot.',
+      'Once more, corner to corner. This time cover the yellow cell for 3 extra points.'],
+    taught: ['Good. Corners only, never sides.', 'That is the main rule. Now a short game.'], missed: 'That spot is fine, but aim for the yellow cell.',
     figs: ['Your own pieces must touch at a corner.', 'Your own pieces may never share a side.', 'Cover a yellow cell for +3 or +5 points.'],
     list: ['Your first piece covers the ring on your side.', 'Each cell is 1 point. Sharing a side with the opponent is fine.', 'Both sides get the same pieces in the same order and hold three.', 'If nothing you hold fits, one piece is swapped for you.', 'The game ends when neither side can place. The higher score wins.', 'Mouse: wheel switches piece, Z rotates, X flips.'],
     bots: {
@@ -75,6 +79,10 @@ window.TEXT = {
       '노란 칸을 덮으면 보너스 점수를 받습니다.',
       '봇이 갈 길을 막아 보세요. 봇 블록과는 변이 닿아도 됩니다.',
       '둘 다 놓을 곳이 없을 때까지 계속합니다. 점수가 높은 쪽이 이깁니다.'],
+    lessons: (touch) => [
+      touch ? '내 블록은 꼭짓점끼리 이어집니다. 표시된 자리로 옮기고 놓기를 누르세요.' : '내 블록은 꼭짓점끼리 이어집니다. 표시된 자리를 클릭하세요.',
+      '한 번 더 꼭짓점으로 이으세요. 이번에는 노란 칸을 덮으면 3점을 더 받습니다.'],
+    taught: ['좋아요. 꼭짓점만 닿고 변은 닿지 않게 놓습니다.', '이게 가장 중요한 규칙입니다. 이제 짧은 판을 해 보세요.'], missed: '거기도 되지만 노란 칸을 덮어 보세요.',
     figs: ['내 블록끼리는 꼭짓점으로 이어야 합니다.', '내 블록끼리 변이 닿으면 안 됩니다.', '노란 칸을 덮으면 +3점이나 +5점을 받습니다.'],
     list: ['첫 블록은 내 쪽 동그라미 칸을 덮습니다.', '한 칸에 1점입니다. 상대 블록과는 변이 닿아도 됩니다.', '둘 다 같은 블록을 같은 순서로 받고, 손에는 3개를 듭니다.', '손에 놓을 수 있는 블록이 없으면 하나를 자동으로 바꿔 줍니다.', '둘 다 놓을 곳이 없으면 끝나고, 점수가 높은 쪽이 이깁니다.', 'PC에서는 휠로 블록 변경, Z로 회전, X로 반전합니다.'],
     bots: {

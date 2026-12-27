@@ -152,6 +152,7 @@ input::placeholder { color: var(--soft); opacity: 1; }
   #themeList { gap: 0; justify-content: space-between; } #themeList button { padding: 6px; } #themeList canvas { width: 22vw !important; max-width: 134px; height: auto !important; }
   #figs { grid-template-columns: 1fr; gap: 10px; } #figs figure { display: grid; grid-template-columns: 158px 1fr; gap: 12px; align-items: center; }
 }
+[data-lesson] :is(#score, #next, #rotate, #flip) { visibility: hidden; }
 </style>
 </head>
 <body>
@@ -546,6 +547,10 @@ window.TEXT = {
       'Cover a yellow cell for bonus points.',
       'Get in the bot\'s way. Sharing a side with its pieces is fine.',
       'Keep going until nobody can place. The higher score wins.'],
+    lessons: (touch) => [
+      touch ? 'Your pieces connect at the corners. Slide this one to the marked spot, then press Place.' : 'Your pieces connect at the corners. Click the marked spot.',
+      'Once more, corner to corner. This time cover the yellow cell for 3 extra points.'],
+    taught: ['Good. Corners only, never sides.', 'That is the main rule. Now a short game.'], missed: 'That spot is fine, but aim for the yellow cell.',
     figs: ['Your own pieces must touch at a corner.', 'Your own pieces may never share a side.', 'Cover a yellow cell for +3 or +5 points.'],
     list: ['Your first piece covers the ring on your side.', 'Each cell is 1 point. Sharing a side with the opponent is fine.', 'Both sides get the same pieces in the same order and hold three.', 'If nothing you hold fits, one piece is swapped for you.', 'The game ends when neither side can place. The higher score wins.', 'Mouse: wheel switches piece, Z rotates, X flips.'],
     bots: {
@@ -588,6 +593,10 @@ window.TEXT = {
       '노란 칸을 덮으면 보너스 점수를 받습니다.',
       '봇이 갈 길을 막아 보세요. 봇 블록과는 변이 닿아도 됩니다.',
       '둘 다 놓을 곳이 없을 때까지 계속합니다. 점수가 높은 쪽이 이깁니다.'],
+    lessons: (touch) => [
+      touch ? '내 블록은 꼭짓점끼리 이어집니다. 표시된 자리로 옮기고 놓기를 누르세요.' : '내 블록은 꼭짓점끼리 이어집니다. 표시된 자리를 클릭하세요.',
+      '한 번 더 꼭짓점으로 이으세요. 이번에는 노란 칸을 덮으면 3점을 더 받습니다.'],
+    taught: ['좋아요. 꼭짓점만 닿고 변은 닿지 않게 놓습니다.', '이게 가장 중요한 규칙입니다. 이제 짧은 판을 해 보세요.'], missed: '거기도 되지만 노란 칸을 덮어 보세요.',
     figs: ['내 블록끼리는 꼭짓점으로 이어야 합니다.', '내 블록끼리 변이 닿으면 안 됩니다.', '노란 칸을 덮으면 +3점이나 +5점을 받습니다.'],
     list: ['첫 블록은 내 쪽 동그라미 칸을 덮습니다.', '한 칸에 1점입니다. 상대 블록과는 변이 닿아도 됩니다.', '둘 다 같은 블록을 같은 순서로 받고, 손에는 3개를 듭니다.', '손에 놓을 수 있는 블록이 없으면 하나를 자동으로 바꿔 줍니다.', '둘 다 놓을 곳이 없으면 끝나고, 점수가 높은 쪽이 이깁니다.', 'PC에서는 휠로 블록 변경, Z로 회전, X로 반전합니다.'],
     bots: {
@@ -836,6 +845,7 @@ window.Art = (function () {
   let screen = 'home', mode = 'ladder', stage = 0, first = ME;
   let g, sel = -1, ori = 0, oris = [0, 0, 0], aim = null, ghost = null, legal = [], anyLegal = false;
   let clock = TURN, bank = BANK, idle = 0, played = 0, mine = 0, note = '', err = '', keyboard = false;
+  let lesson = null; // before the practice game: { i, done }
   let net = null, hunting = false, botTimer, dirty = true, labels = [];
 
   const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -886,7 +896,7 @@ window.Art = (function () {
   function show(name) { screen = name; $('app').dataset.screen = name; }
   function fresh(opts) {
     clearTimeout(botTimer);
-    g = E.newGame(opts);
+    g = E.newGame(opts); lesson = null; delete $('app').dataset.lesson;
     bank = BANK; idle = 0; played = 0; mine = 0; err = ''; note = ''; labels = [];
   }
 
@@ -902,7 +912,34 @@ window.Art = (function () {
     if (m !== 'practice') store.set('taught', true);
     mode = m; stage = i;
     if ($('ladder').open) $('ladder').close();
-    start();
+    if (m === 'practice') teach(0); else start();
+  }
+
+  // Two single-move exercises: connect at a corner, then do it again over a bonus cell.
+  // have: [shape, row, col] already on the board. to: where the hand piece is shown to go.
+  const LESSONS = [
+    { have: [[7, 6, 5]], hand: 6, to: [8, 7] },
+    { have: [[7, 8, 4], [2, 7, 6]], hand: 5, to: [5, 9], bonus: [5, 11] },
+  ];
+  function teach(i) {
+    const L = LESSONS[i];
+    show('game'); fresh({ rng: seeded(7) });
+    g.bonus.fill(0);
+    if (L.bonus) g.bonus[L.bonus[0] * N + L.bonus[1]] = 3;
+    L.have.forEach(([shape, r, c], k) => { for (const x of E.cellsAt(shape, 0, r, c)) { g.board[x] = ME + 1; g.piece[x] = 100 + k; } });
+    g.started = [true, true]; g.hands = [[L.hand, null, null], [null, null, null]]; g.queues = [[], []];
+    lesson = { i, done: false, cells: E.cellsAt(L.hand, 0, ...L.to) }; $('app').dataset.lesson = i;
+    renderNames(); beginTurn();
+  }
+  function learn(move) {
+    const i = lesson.i, L = LESSONS[i];
+    if (L.bonus && !ghost.cells.includes(L.bonus[0] * N + L.bonus[1])) { err = 'missed'; sound('no'); return renderStatus(); }
+    g.queues[ME] = [0]; // something left to play, or the engine would end the game
+    landed(E.play(g, move), ME);
+    g.hands[ME] = [null, null, null]; g.queues[ME] = [];
+    lesson.done = true; aim = ghost = null; legal = [];
+    render();
+    botTimer = setTimeout(() => (LESSONS[i + 1] ? teach(i + 1) : start()), 1500);
   }
   function start() {
     let opener = ME;
@@ -960,8 +997,10 @@ window.Art = (function () {
   function placeGhost() {
     if (!myTurn() || !ghost) return;
     if (!ghost.ok) return explain();
+    if (lesson && lesson.done) return;
     const move = { shape: g.hands[ME][sel], o: ori, r: ghost.r, c: ghost.c };
     if (net) { net.sent = true; dirty = true; return Net.send({ t: 'move', n: g.moves, ...move }); } // the server answers with the new board
+    if (lesson) return learn(move);
     idle = 0;
     commit(move);
   }
@@ -1068,6 +1107,8 @@ window.Art = (function () {
     for (const id in pieces) A.cells(ctx, pieces[id].map(rc), at, at, d, g.board[pieces[id][0]] === ME + 1 ? A.C.me : A.C.foe);
     if (screen === 'game' && g.last && g.last.p === FOE) { ctx.fillStyle = '#fff'; g.last.cells.forEach((i) => dot(i, 0.11)); } // the opponent's latest piece
 
+    const showing = lesson && !lesson.done && !ghost;
+    if (lesson && !lesson.done && !(ghost && ghost.ok)) { ctx.globalAlpha = 0.45; A.cells(ctx, lesson.cells.map(rc), at, at, d, A.C.ghost, A.C.ghostEdge); ctx.globalAlpha = 1; for (const i of lesson.cells) if (g.bonus[i]) A.bonus(ctx, ...rc(i), at, at, d, g.bonus[i]); }
     if (myTurn() || (net && net.sent)) {
       // Dots only while looking for a spot; a valid preview speaks for itself.
       if (!(ghost && ghost.ok) && g.started[ME]) {
@@ -1077,6 +1118,14 @@ window.Art = (function () {
       }
       if (ghost && ghost.cells) { ctx.globalAlpha = ghost.ok ? 1 : 0.6; A.cells(ctx, ghost.cells.map(rc), at, at, d, ghost.ok ? A.C.ghost : A.C.off, ghost.ok ? A.C.ghostEdge : A.C.soft); ctx.globalAlpha = 1; }
     }
+    if (showing && !still.matches) { // the piece travels from the hand to its place, over and over
+      const k = (now % 2400) / 2400, go = Math.min(1, k / 0.45), left = (1 - go) ** 3, b = board.getBoundingClientRect(), h = $('hand').firstElementChild.getBoundingClientRect();
+      const mid = lesson.cells.reduce((a, i) => [a[0] + (i % N + 0.5) / lesson.cells.length, a[1] + ((i / N | 0) + 0.5) / lesson.cells.length], [0, 0]);
+      const dx = Math.round(((h.left + h.width / 2 - b.left) * d - at(mid[0])) * left), dy = Math.round(((h.top + h.height / 2 - b.top) * d - at(mid[1])) * left);
+      ctx.globalAlpha = k < 0.75 ? 0.9 : Math.max(0, 0.9 - (k - 0.75) * 6);
+      A.cells(ctx, lesson.cells.map(rc), (x) => at(x) + dx, (y) => at(y) + dy, d, A.C.me);
+      ctx.globalAlpha = 1;
+    }
     labels = labels.filter((q) => now - q.at < 800);
     for (const q of labels) { // points just scored
       const k = (now - q.at) / 800, x = m + Math.max(1, Math.min(N - 1, q.x)) * u, y = m + Math.max(0.8, q.y - (still.matches ? 0 : k * 0.8)) * u;
@@ -1085,7 +1134,7 @@ window.Art = (function () {
       ctx.strokeText(q.text, x, y + 1.05 * u * 0.05); A.text(ctx, q.text, x, y, 1.05 * u, A.C.ink);
       ctx.globalAlpha = 1;
     }
-    dirty = labels.length > 0;
+    dirty = labels.length > 0 || (showing && !still.matches);
   }
 
   // ---------- panels ----------
@@ -1093,7 +1142,8 @@ window.Art = (function () {
     if (screen !== 'game') return;
     const foe = foeName();
     let s;
-    if (g.turn === FOE) s = g.done[ME] ? t('youSkip', foe) : t('botTurn', foe);
+    if (lesson) s = lesson.done ? t('taught')[lesson.i] : t('lessons', isTouch())[lesson.i];
+    else if (g.turn === FOE) s = g.done[ME] ? t('youSkip', foe) : t('botTurn', foe);
     else if (!anyLegal) s = t('stuck');
     else if (!legal.length) s = t('turnIt');
     else if (g.done[FOE]) s = t('botSkip', foe);
@@ -1263,7 +1313,7 @@ window.Art = (function () {
     const fresh = !net || net.game !== m.game;
     if (fresh) {
       for (const d of document.querySelectorAll('dialog[open]')) if (d.id !== 'rules') d.close();
-      clearTimeout(botTimer);
+      clearTimeout(botTimer); lesson = null; delete $('app').dataset.lesson;
       hunting = false; net = { game: m.game }; mode = 'free';
       idle = 0; played = 0; mine = 0; err = ''; note = ''; labels = []; slots = '';
     }
@@ -1408,7 +1458,7 @@ window.Art = (function () {
     try { await navigator.clipboard.writeText($('link').value); } catch { document.execCommand('copy'); }
     $('copy').textContent = t('copied');
   };
-  $('restart').onclick = () => leaveBy(start, 'againTitle', 'restart');
+  $('restart').onclick = () => leaveBy(() => (lesson ? teach(0) : start()), 'againTitle', 'restart');
   $('all').onclick = openLadder;
   $('go').onclick = () => (store.get('taught', false) ? enter('ladder', upTo()) : enter('practice'));
   $('skip').onclick = () => enter('ladder', upTo());
