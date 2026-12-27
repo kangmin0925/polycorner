@@ -611,6 +611,8 @@ window.Site = (function () {
   const ready = !sdk ? Promise.resolve({}) : Promise.resolve().then(() => sdk.init()).then(() => {
     if (sdk.environment === 'disabled') return {};
     game = sdk.game;
+    safely(() => { sdk.data.getItem('taught'); api.data = sdk.data; }); // throws when the save is switched off on their portal
+    if (api.data) safely(() => api.onData());
     safely(() => game.addJoinRoomListener((params) => { const c = codeOf(params); if (c) api.onJoin(c); }));
     if (room) report();
     if (playing) safely(() => game.gameplayStart());
@@ -633,7 +635,8 @@ window.Site = (function () {
   }
   function report() { if (game) safely(() => game.updateRoom({ roomId: room.code, isJoinable: room.open, inviteParams: { room: room.code } })); }
   const api = {
-    present: !!sdk, ready, onJoin() {}, onChange() {},
+    present: !!sdk, ready, onJoin() {}, onChange() {}, onData() {},
+    data: null, // the player's save on the site: their account, or this browser for a guest
     name: null, // the player's CrazyGames username
     muted: false, // the site's own sound switch, stronger than ours
     playing(on) { // true while a game is being played, false in menus, dialogs and on the result
@@ -812,13 +815,18 @@ window.Art = (function () {
   const E = window.Engine, A = window.Art, N = E.N, $ = (id) => document.getElementById(id);
   const TURN = 20, BANK = 30, ME = 0, FOE = 1, LAST = E.LADDER.length - 1;
 
+  // Saves go to the site's own save once it has loaded, otherwise to this browser.
+  const early = new Set(); // keys written before the site's save arrived
   const store = {
-    get(k, d) { try { return JSON.parse(localStorage.getItem('cd.' + k)) ?? d; } catch { return d; } },
-    set(k, v) { try { localStorage.setItem('cd.' + k, JSON.stringify(v)); } catch { /* storage blocked */ } },
+    get(k, d) { try { return JSON.parse(Site.data ? Site.data.getItem(k) : localStorage.getItem('cd.' + k)) ?? d; } catch { return d; } },
+    set(k, v) {
+      try { if (Site.data) Site.data.setItem(k, JSON.stringify(v)); else { early.add(k); localStorage.setItem('cd.' + k, JSON.stringify(v)); } } catch { /* storage blocked or full */ }
+    },
   };
   const NO_RECORD = { w: 0, l: 0, d: 0, time: 0 };
-  let lang = store.get('lang', 'en');
-  let muted = store.get('muted', false), level = store.get('level', 'normal'), theme = store.get('theme', 'basic');
+  let lang, muted, level, theme;
+  function loadSettings() { lang = store.get('lang', 'en'); muted = store.get('muted', false); level = store.get('level', 'normal'); theme = store.get('theme', 'basic'); }
+  loadSettings();
   const t = (k, ...a) => { const v = window.TEXT[lang][k]; return typeof v === 'function' ? v(...a) : v; };
 
   // A match is always two seats: ME and FOE.
@@ -1230,6 +1238,20 @@ window.Art = (function () {
   }
   Site.onJoin = joinRoom;
   Site.onChange = () => applyText();
+  Site.onData = () => { // the site's save has just replaced this browser's
+    for (const k of early) {
+      let v = null;
+      try { v = JSON.parse(localStorage.getItem('cd.' + k)); } catch { /* storage blocked */ }
+      const progress = ['cleared', 'best', 'record'].includes(k);
+      if (v !== null && !(progress && store.get(k, null) !== null)) store.set(k, v); // never write over progress already in the account
+    }
+    early.clear();
+    loadSettings();
+    if (document.activeElement !== $('name')) $('name').value = store.get('name', '');
+    A.use(theme); slots = ''; applyText(); renderHome(); render();
+    if ($('ladder').open) { $('ladder').close(); openLadder(); }
+    if (screen === 'game' && mode === 'practice' && !net && !g.moves && store.get('taught', false)) goHome(); // a returning player on a slow connection
+  };
   function ask(message) {
     hunting = true; $('netError').textContent = ''; $('lobby').hidden = true; $('wait').hidden = false; $('invite').hidden = $('toBot').hidden = true;
     $('waitText').textContent = t('connecting'); Net.begin(message);

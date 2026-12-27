@@ -10,6 +10,8 @@ window.Site = (function () {
   const ready = !sdk ? Promise.resolve({}) : Promise.resolve().then(() => sdk.init()).then(() => {
     if (sdk.environment === 'disabled') return {};
     game = sdk.game;
+    safely(() => { sdk.data.getItem('taught'); api.data = sdk.data; }); // throws when the save is switched off on their portal
+    if (api.data) safely(() => api.onData());
     safely(() => game.addJoinRoomListener((params) => { const c = codeOf(params); if (c) api.onJoin(c); }));
     if (room) report();
     if (playing) safely(() => game.gameplayStart());
@@ -32,7 +34,8 @@ window.Site = (function () {
   }
   function report() { if (game) safely(() => game.updateRoom({ roomId: room.code, isJoinable: room.open, inviteParams: { room: room.code } })); }
   const api = {
-    present: !!sdk, ready, onJoin() {}, onChange() {},
+    present: !!sdk, ready, onJoin() {}, onChange() {}, onData() {},
+    data: null, // the player's save on the site: their account, or this browser for a guest
     name: null, // the player's CrazyGames username
     muted: false, // the site's own sound switch, stronger than ours
     playing(on) { // true while a game is being played, false in menus, dialogs and on the result
