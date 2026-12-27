@@ -150,10 +150,10 @@
     commit(move);
   }
 
-  // The bot is out of moves and behind: playing on only adds to the lead.
-  const canFinish = () => !net && myTurn() && g.done[FOE] && E.score(g, ME) > E.score(g, FOE);
+  const canFinish = () => myTurn() && E.canStop(g, ME);
   function finishNow() {
     if (!canFinish()) return;
+    if (net) { net.sent = true; render(); return Net.send({ t: 'finish', n: g.moves }); }
     g.over = true; note = '';
     beginTurn();
   }
@@ -286,7 +286,7 @@
     else s = g.moves < 6 ? t('grow') : t('yours');
     if (net && g.over) s = '';
     else if (net && !net.here) s = t('foeAway', Math.max(0, Math.ceil((net.until - performance.now()) / 1000)));
-    if (note) s = note + ' ' + s;
+    if (note) s = !g.done[FOE] ? note + ' ' + s : note === t('swapped') ? t('swapSkip') : note; // short: the Finish button sits below
     if (net && net.lost) s = t('lost');
     if (err) s = t(err);
     $('status').classList.toggle('bad', !!err);
@@ -332,7 +332,7 @@
   function renderNames() {
     $('foeName').textContent = foeName();
     $('skip').hidden = !!net || mode !== 'practice';
-    $('finish').hidden = !!net || mode === 'practice';
+    $('finish').hidden = mode === 'practice';
     $('restart').hidden = !!net;
   }
   function renderHome() {
@@ -438,7 +438,7 @@
       idle = 0; played = 0; mine = 0; err = ''; note = ''; labels = []; slots = '';
     }
     const before = fresh ? m.g.moves : g.moves, ended = !fresh && g.over;
-    g = m.g;
+    g = m.g; played = m.time || played; // the server's count survives a reload
     Object.assign(net, { foe: m.foe, here: m.here, sent: false, lost: false, result: m.result, at: performance.now(), left: m.left, bank: m.bank });
     if (m.here) net.until = 0; else if (!net.until) net.until = performance.now() + 30000;
     if (ended) return;

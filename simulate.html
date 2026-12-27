@@ -173,6 +173,8 @@
     return s.last;
   }
   const score = (s, p) => s.cells[p] + s.extra[p];
+  // The opponent is out of moves and behind: playing on only adds to the lead, so p may end the game here.
+  const canStop = (s, p) => !s.over && s.turn === p && s.done[1 - p] && score(s, p) > score(s, 1 - p);
 
   // Who reaches each empty cell first, walking only over cells that player may still use.
   function reach(s, p) {
@@ -260,7 +262,7 @@
     return best;
   }
 
-  const api = { N, HAND, STARTS, SHAPES, ORIENT, SIDES, LADDER, newGame, cellsAt, problem, isLegal, placements, movesFor, fits, corners, play, score, chooseMove };
+  const api = { N, HAND, STARTS, SHAPES, ORIENT, SIDES, LADDER, newGame, cellsAt, problem, isLegal, placements, movesFor, fits, corners, play, score, canStop, chooseMove };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof self !== 'undefined' ? self : this);
 </script><script>

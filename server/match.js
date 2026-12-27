@@ -62,6 +62,7 @@ class Lobby {
     if (!p) return;
     if (m.t === 'leave') { this.leave(p); this.forget(p); conn.player = null; }
     if (m.t === 'move') this.move(p, m);
+    if (m.t === 'finish') this.finish(p, m);
     if (m.t === 'again') this.again(p);
   }
 
@@ -103,7 +104,7 @@ class Lobby {
   start(room) {
     room.g = E.newGame({ first: room.first });
     room.first = 1 - room.first;
-    Object.assign(room, { id: ++this.games, bank: [this.t.bank, this.t.bank], idle: [0, 0], again: [false, false], result: null, auto: false });
+    Object.assign(room, { id: ++this.games, bank: [this.t.bank, this.t.bank], idle: [0, 0], again: [false, false], result: null, auto: false, began: Date.now(), took: null });
     this.arm(room);
     this.share(room);
     for (const p of room.seats) if (!p.conn) this.dropped(p); // the inviter may still be in their messenger
@@ -136,8 +137,17 @@ class Lobby {
     room.auto = false;
     this.settle(room);
   }
+  finish(p, m) { // the leader stops early once the opponent is out of moves
+    const room = p.room, g = room && room.g;
+    if (!g) return;
+    if (m.n !== g.moves || !E.canStop(g, p.seat)) return this.tell(p, this.state(room, p));
+    g.over = true;
+    room.auto = false;
+    this.settle(room);
+  }
   settle(room) {
     if (room.g.over) {
+      room.took = Date.now() - room.began;
       const d = E.score(room.g, 0) - E.score(room.g, 1);
       room.result = { winner: d > 0 ? 0 : d < 0 ? 1 : -1, why: 'score' };
     }
@@ -147,6 +157,7 @@ class Lobby {
   end(room, winner, why) {
     clearTimeout(room.timer);
     room.g.over = true;
+    room.took = Date.now() - room.began;
     room.auto = false;
     room.result = { winner, why };
     this.share(room);
@@ -159,6 +170,7 @@ class Lobby {
     const s = p.seat, foe = room.seats[1 - s], used = (Date.now() - room.since) / 1000, limit = this.limit(room);
     return {
       t: 'state', game: room.id, g: view(room.g, s), auto: room.auto, foe: foe ? foe.name : null, here: !!(foe && foe.conn),
+      time: (room.took ?? Date.now() - room.began) / 1000,
       left: Math.max(0, limit - used), bank: Math.max(0, room.bank[room.g.turn] - Math.max(0, used - limit)),
       result: room.result && { winner: room.result.winner < 0 ? -1 : room.result.winner === s ? 0 : 1, why: room.result.why },
     };

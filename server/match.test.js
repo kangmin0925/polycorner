@@ -92,6 +92,31 @@ test('invites: unknown code, full room, names, owner away while sharing', () => 
   assert.equal(cleanName('  a\u202e\u0000b<i>  '), 'a b<i>'); assert.equal([...cleanName('가'.repeat(50))].length, 20); assert.equal(cleanName({}), null);
 });
 
+test('the leader may stop early, but only once the opponent is out of moves', () => {
+  let stopped = 0;
+  for (let k = 0; k < 60 && stopped < 5; k++) {
+    const m = pair();
+    while (!m.a.state.g.over) {
+      const p = m.turn(), q = m.rest(), can = p.state.g.done[1] && E.score(p.state.g, 0) > E.score(p.state.g, 1), n = p.state.g.moves;
+      q.say({ t: 'finish', n }); // never the waiting player
+      p.say({ t: 'finish', n: n + 1 }); // nor from an old board
+      assert.equal(m.room.g.over, false);
+      p.say({ t: 'finish', n });
+      assert.equal(m.room.g.over, can);
+      if (!can) { p.play(); continue; }
+      stopped++;
+      assert.deepEqual(p.state.result, { winner: 0, why: 'score' }); assert.deepEqual(q.state.result, { winner: 1, why: 'score' });
+      assert.equal(p.state.g.moves, n);
+      p.say({ t: 'finish', n }); // once more changes nothing
+      p.say({ t: 'again' }); q.say({ t: 'again' });
+      assert.equal(m.room.g.moves, 0);
+      break;
+    }
+    m.stop();
+  }
+  assert.equal(stopped, 5);
+});
+
 test('leaving gives the win, both must agree to a rematch, and the opener alternates', () => {
   const m = pair(), first = m.room.g.first;
   m.room.g.over = true; m.a.say({ t: 'again' });
@@ -122,7 +147,7 @@ test('connection: coming back keeps the seat, staying away loses it', async () =
   m.a.link.close(); assert.equal(m.b.last('foe').here, false);
   await wait(60);
   again.say({ t: 'resume', token: m.a.token });
-  assert.equal(again.state.g.moves, moves); assert.equal(m.b.last('foe').here, true);
+  assert.equal(again.state.g.moves, moves); assert.ok(again.state.time >= 0.05 && again.state.time < 5); // play time goes on assert.equal(m.b.last('foe').here, true);
   await wait(150); assert.equal(m.b.state.g.over, false); // the old countdown was cancelled
   again.link.close(); await wait(220);
   assert.deepEqual(m.b.state.result, { winner: 0, why: 'left' });
