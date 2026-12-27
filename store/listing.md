@@ -10,7 +10,7 @@ PolyCorner is a two-player board game about claiming space. You and your opponen
 
 Every cell you cover is worth 1 point. Yellow cells give 3 or 5 extra, so it can pay to race for them or to block the way. Both players get the same pieces in the same order. When neither side can place anything, the higher score wins.
 
-Start with a short practice game, then take on ten bots that each play differently. The Bear always drops its biggest piece, the Magpie chases bonus cells, and the Lion thinks about your next move. You can also play online: send a friend an invite link or get matched with whoever is waiting.
+Start with a short practice game, then take on ten bots that each play differently. The Bear always drops its biggest piece, the Magpie chases bonus cells, and the Lion thinks about your next move. You can also play online: send a friend an invite link, or play a bot while quick match looks for another player.
 
 - A ladder of ten bots, from easy to tough
 - Online matches with a friend or a stranger

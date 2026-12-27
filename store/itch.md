@@ -14,7 +14,7 @@ You and your opponent take turns placing pieces on a 15 by 15 board. Each new pi
 
 Every cell you cover is worth 1 point. Yellow cells give 3 or 5 extra. Both players get the same pieces in the same order. When neither side can place anything, the higher score wins.
 
-There is a short practice game, then ten bots that each play differently. To play a friend, open Play online, create an invite and send them the code. Quick match pairs you with whoever is waiting, so it can take a while when few people are on.
+There is a short practice game, then ten bots that each play differently. To play a friend, open Play online, create an invite and send them the code. Quick match looks for another player while you play a bot.
 
 **Mouse and keyboard**
 
