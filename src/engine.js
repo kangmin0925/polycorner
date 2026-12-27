@@ -188,6 +188,7 @@
   // ---------- bots ----------
   // size: per cell | bonus: per bonus point | center: pull to the middle early on (negative = stay home)
   // area: own reachable ground | block: opponent's reachable ground | blunder: chance of a random move
+  // noise: how far off its judgement can be
   // think: how many of its best moves it checks against your best reply
   const bot = (o) => ({ size: 1, bonus: 1, center: 0.06, area: 0, block: 0, blunder: 0, noise: 0.5, think: 0, ...o });
   const LEVELS = {
@@ -203,9 +204,9 @@
     { id: 'drifter', bot: bot({ blunder: 0.65 }) },
     { id: 'hammer', bot: bot({ size: 3, bonus: 0.8 }) },
     { id: 'magpie', bot: bot({ size: 0.3, bonus: 3 }) },
-    { id: 'hedge', bot: bot({ block: 0.6, bonus: 0.6 }) },
-    { id: 'gardener', bot: bot({ area: 0.5 }) },
-    { id: 'fox', bot: bot({ bonus: 1.6, area: 0.25, block: 0.35 }) },
+    { id: 'hedge', bot: bot({ block: 0.6, bonus: 0.6, noise: 8 }) },
+    { id: 'gardener', bot: bot({ area: 0.5, noise: 8 }) },
+    { id: 'fox', bot: bot({ bonus: 1.6, area: 0.25, block: 0.35, noise: 8 }) },
     { id: 'judge', bot: bot({ area: 0.45, block: 0.45, noise: 0.1, think: 3 }) },
     { id: 'crown', bot: bot({ area: 0.45, block: 0.45, noise: 0.05, think: 10 }) },
   ];

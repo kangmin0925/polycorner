@@ -61,8 +61,9 @@ window.Art = (function () {
     ctx.fillStyle = C.bonus; ctx.fillRect(x(c) + w, y(r) + w, u - w, y(r + 1) - y(r) - w);
     text(ctx, '+' + n, (x(c) + x(c + 1)) / 2, (y(r) + y(r + 1)) / 2, u * 0.46, C.onBonus);
   }
+  const font = (size) => `700 ${size}px Rubik, "Segoe UI", "Malgun Gothic", sans-serif`;
   function text(ctx, s, x, y, size, color) {
-    ctx.fillStyle = color; ctx.font = `700 ${size}px Rubik, "Segoe UI", "Malgun Gothic", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = color; ctx.font = font(size); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(s, x, y + size * 0.05);
   }
   function canvas(w, h, d) {
@@ -103,5 +104,5 @@ window.Art = (function () {
     return el;
   }
 
-  return { get C() { return C; }, THEMES, use, sample, snap, grid, cells, bonus, text, piece, figure };
+  return { get C() { return C; }, THEMES, use, sample, snap, grid, cells, bonus, font, text, piece, figure };
 })();

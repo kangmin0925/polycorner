@@ -72,6 +72,7 @@ kbd { font: inherit; font-weight: 400; color: var(--soft); margin-left: 6px; }
 .touch kbd { display: none; }
 #tools #place { display: none; } .touch #tools #place { display: block; }
 #skip { position: fixed; right: 10px; bottom: 8px; font-size: 14px; }
+#finish { grid-area: tools; place-self: end center; min-height: 24px; padding: 0; font-size: 14px; font-weight: 700; color: var(--ink); white-space: nowrap; } #finish:not(.on) { visibility: hidden; } /* keeps its place, so nothing moves when it appears */
 
 #result { text-align: center; }
 #result h2 { font-size: 24px; line-height: 1.3; }
@@ -128,11 +129,15 @@ input::placeholder { color: var(--soft); opacity: 1; }
   #play { grid-template: "line" auto "hand" 110px "tools" auto / 1fr; align-content: center; gap: 14px; }
   #line { flex-direction: column; } #status { min-height: 42px; }
   #tools { grid-template-columns: 1fr 1fr; } .touch #tools { grid-template-columns: 1fr 1fr 1fr; }
+  #finish { grid-area: auto; }
   #result { align-self: center; text-align: left; } #result div { justify-content: flex-start; } #result button { min-width: 0; flex: 1; }
   [data-screen=home]#app { gap: 36px; }
   dialog { padding: 10px 16px 14px; } #bots button { padding: 5px 4px; }
 }
 /* ---------- portrait ---------- */
+@media (orientation: landscape) and (min-height: 600px) { /* three stacked buttons leave no room below them */
+  .touch #finish { position: fixed; right: 18px; bottom: 12px; }
+}
 @media (orientation: portrait) {
   #app, [data-screen=home]#app { --low: 246px; --w: min(100vw - 24px, 100dvh - var(--low) - 90px); grid-template: "nav" 40px "score" 38px "board" var(--w) "low" var(--low) / var(--w); gap: 0; }
   nav { position: static; grid-area: nav; margin: 0 -8px; }
@@ -142,6 +147,7 @@ input::placeholder { color: var(--soft); opacity: 1; }
   #status { min-height: 42px; }
   #tools { grid-template-columns: 1fr 1fr; } .touch #tools { grid-template-columns: 1fr 1fr 1.3fr; } #tools button { min-height: 46px; font-size: 15px; }
   #skip { position: static; justify-self: center; min-height: 24px; padding: 0; }
+  #finish { grid-area: auto; position: absolute; bottom: 0; }
   #bots { grid-template: none / 1fr; grid-auto-flow: row; } #free { flex-wrap: wrap; } #free span { flex-basis: 100%; } #free button { flex: 1; }
   #themeList { gap: 0; justify-content: space-between; } #themeList button { padding: 6px; } #themeList canvas { width: 22vw !important; max-width: 134px; height: auto !important; }
   #figs { grid-template-columns: 1fr; gap: 10px; } #figs figure { display: grid; grid-template-columns: 158px 1fr; gap: 12px; align-items: center; }
@@ -175,6 +181,7 @@ input::placeholder { color: var(--soft); opacity: 1; }
       <button id="place" class="main" data-t="place"></button>
     </div>
     <button id="skip" class="text" data-t="skip"></button>
+    <button id="finish" class="text" data-t="finish"></button>
   </section>
 
   <section id="result">
@@ -225,9 +232,9 @@ input::placeholder { color: var(--soft); opacity: 1; }
   </div>
 </dialog>
 <dialog id="quit">
-  <h2 data-t="quitTitle"></h2>
-  <p data-t="quitText"></p>
-  <div><button id="stay" class="main" data-t="resume"></button><button id="giveUp" data-t="leave"></button></div>
+  <h2 id="quitTitle"></h2>
+  <p id="quitText"></p>
+  <div><button id="stay" class="main" data-t="resume"></button><button id="giveUp"></button></div>
 </dialog>
 <dialog id="away">
   <h2 data-t="awayTitle"></h2>
@@ -426,6 +433,7 @@ input::placeholder { color: var(--soft); opacity: 1; }
   // ---------- bots ----------
   // size: per cell | bonus: per bonus point | center: pull to the middle early on (negative = stay home)
   // area: own reachable ground | block: opponent's reachable ground | blunder: chance of a random move
+  // noise: how far off its judgement can be
   // think: how many of its best moves it checks against your best reply
   const bot = (o) => ({ size: 1, bonus: 1, center: 0.06, area: 0, block: 0, blunder: 0, noise: 0.5, think: 0, ...o });
   const LEVELS = {
@@ -441,9 +449,9 @@ input::placeholder { color: var(--soft); opacity: 1; }
     { id: 'drifter', bot: bot({ blunder: 0.65 }) },
     { id: 'hammer', bot: bot({ size: 3, bonus: 0.8 }) },
     { id: 'magpie', bot: bot({ size: 0.3, bonus: 3 }) },
-    { id: 'hedge', bot: bot({ block: 0.6, bonus: 0.6 }) },
-    { id: 'gardener', bot: bot({ area: 0.5 }) },
-    { id: 'fox', bot: bot({ bonus: 1.6, area: 0.25, block: 0.35 }) },
+    { id: 'hedge', bot: bot({ block: 0.6, bonus: 0.6, noise: 8 }) },
+    { id: 'gardener', bot: bot({ area: 0.5, noise: 8 }) },
+    { id: 'fox', bot: bot({ bonus: 1.6, area: 0.25, block: 0.35, noise: 8 }) },
     { id: 'judge', bot: bot({ area: 0.45, block: 0.45, noise: 0.1, think: 3 }) },
     { id: 'crown', bot: bot({ area: 0.45, block: 0.45, noise: 0.05, think: 10 }) },
   ];
@@ -505,12 +513,12 @@ window.TEXT = {
   en: {
     easy: 'Easy', normal: 'Normal', hard: 'Hard', you: 'You', free: 'Quick match by level', practice: 'Practice', online: 'Play online', pickShort: 'Bots', quick: 'Quick match', quickInfo: 'Play whoever is waiting right now.', friend: 'With a friend', nameHint: 'Your name (optional)', asUser: (n) => `Your friend sees you as ${n}.`, codeHint: 'Invite code', create: 'Create an invite', join: 'Join',
     connecting: 'Connecting.', searching: 'Looking for an opponent.', waitFriend: 'Send this link to a friend. The game starts when they open it.', waitCode: 'Send this code to a friend. The game starts when they enter it.', copy: 'Copy', copied: 'Copied', toBot: 'Play a bot instead', cancel: 'Cancel', rival: 'Opponent', leave: 'Leave',
-    quitTitle: 'Leave this game?', quitText: 'Your opponent gets the win.', lost: 'Connection lost. Reconnecting.', foeAway: (s) => `Your opponent lost connection. You win if they are not back in ${s}s.`,
+    quitTitle: 'Leave this game?', quitText: 'Your opponent gets the win.', againTitle: 'Start over?', clearText: 'The current board will be lost.', lost: 'Connection lost. Reconnecting.', foeAway: (s) => `Your opponent lost connection. You win if they are not back in ${s}s.`,
     leftWon: 'Your opponent left.', leftLost: 'You were away too long.', timeWon: 'Your opponent ran out of time.', timeLost: 'You ran out of time twice in a row.', gone: 'Your opponent left.', wants: (n) => `${n} wants a rematch.`, waitFoe: 'Waiting for your opponent', newFoe: 'Find a new opponent',
     netErrors: { offline: 'Could not reach the game server. Try again in a moment.', noroom: 'No game with that code. The invite may have expired.', full: 'That game already has two players.', busy: 'The server is full right now. Try again in a moment.', expired: 'That game is over.', moved: 'The game was opened in another window.', update: 'The server was just updated, so this game ended. You can start a new one now.' },
     theme: 'Theme', themeNames: { basic: 'Basic', dark: 'Dark', brick: 'Brick' },
     home: 'Home', restart: 'Restart', rules: 'How to play', close: 'Close', soundOn: 'Sound on', soundOff: 'Sound off',
-    rotate: 'Rotate', flip: 'Flip', place: 'Place', next: 'Next', again: 'Play again', resume: 'Continue', skip: 'Skip practice',
+    rotate: 'Rotate', flip: 'Flip', place: 'Place', next: 'Next', again: 'Play again', resume: 'Continue', skip: 'Skip practice', finish: 'Finish now',
     goFirst: 'Play', goNext: (i, n) => `Play ${i} of 10: ${n}`, goDone: 'All ten beaten',
     board: 'Game board. Arrow keys move the piece, Enter places it.',
     awayTitle: 'Still there?', awayText: 'Your clock ran out twice in a row, so the game is paused.',
@@ -526,7 +534,7 @@ window.TEXT = {
     left: (s, b) => (b === null ? `${s}s` : `extra ${b}s`),
     ladder: 'Choose an opponent', progress: (n) => (n >= 10 ? 'All beaten. Try for bigger wins.' : `${n} of 10 beaten. Win to unlock the next.`),
     best: (n) => `Won by ${n}`, now: 'Play', locked: 'Locked', freeFoe: (l) => `${l} bot`,
-    botFirst: 'This bot goes first.', toLadder: 'Play for real', nextBot: (n) => `Next: ${n}`, retry: 'Try again', pick: 'Choose an opponent',
+    botFirst: 'This bot goes first.', toLadder: 'Play for real', nextBot: (n) => `Next: ${n}`, retry: 'Try again',
     out: 'That is outside the board.', overlap: 'That space is already taken.', side: 'Your own pieces cannot share a side. Only corners may touch.',
     corner: 'It must touch a corner of your own pieces. Look for the dots.', mustStart: 'Your first piece must cover the ring.',
     tips: (touch) => [
@@ -547,12 +555,12 @@ window.TEXT = {
   ko: {
     easy: '쉬움', normal: '보통', hard: '어려움', you: '나', free: '난이도만 골라 바로 하기', practice: '연습', online: '온라인 대전', pickShort: '봇 고르기', quick: '빠른 매칭', quickInfo: '지금 기다리는 사람과 바로 대전합니다.', friend: '친구와 하기', nameHint: '이름 (선택)', asUser: (n) => `친구에게 보이는 이름: ${n}`, codeHint: '초대 코드', create: '초대 링크 만들기', join: '참가',
     connecting: '연결하고 있습니다.', searching: '상대를 찾고 있습니다.', waitFriend: '친구에게 이 링크를 보내세요. 친구가 열면 바로 시작합니다.', waitCode: '친구에게 이 코드를 보내세요. 친구가 입력하면 바로 시작합니다.', copy: '복사', copied: '복사됨', toBot: '봇과 하기', cancel: '취소', rival: '상대', leave: '나가기',
-    quitTitle: '대전에서 나갈까요?', quitText: '나가면 상대가 이깁니다.', lost: '연결이 끊겼습니다. 다시 연결하고 있습니다.', foeAway: (s) => `상대의 연결이 끊겼습니다. ${s}초 안에 돌아오지 않으면 이깁니다.`,
+    quitTitle: '대전에서 나갈까요?', quitText: '나가면 상대가 이깁니다.', againTitle: '처음부터 다시 할까요?', clearText: '지금 두던 판은 사라집니다.', lost: '연결이 끊겼습니다. 다시 연결하고 있습니다.', foeAway: (s) => `상대의 연결이 끊겼습니다. ${s}초 안에 돌아오지 않으면 이깁니다.`,
     leftWon: '상대가 나갔습니다.', leftLost: '너무 오래 자리를 비웠습니다.', timeWon: '상대의 시간이 끝났습니다.', timeLost: '두 번 연속 시간이 끝났습니다.', gone: '상대가 나갔습니다.', wants: (n) => `${n}: 한 판 더 하고 싶어 합니다.`, waitFoe: '상대를 기다리는 중', newFoe: '새 상대 찾기',
     netErrors: { offline: '게임 서버에 연결하지 못했습니다. 잠시 뒤 다시 해 보세요.', noroom: '그 코드의 방이 없습니다. 초대가 만료됐을 수 있습니다.', full: '이미 두 명이 대전 중인 방입니다.', busy: '지금은 서버가 가득 찼습니다. 잠시 뒤 다시 해 보세요.', expired: '이미 끝난 대전입니다.', moved: '다른 창에서 이 대전을 열었습니다.', update: '서버를 업데이트해서 대전이 끝났습니다. 바로 새로 시작할 수 있습니다.' },
     theme: '테마', themeNames: { basic: '기본', dark: '다크', brick: '브릭' },
     home: '처음으로', restart: '다시 시작', rules: '게임 방법', close: '닫기', soundOn: '소리 켬', soundOff: '소리 끔',
-    rotate: '회전', flip: '반전', place: '놓기', next: '다음', again: '한 판 더', resume: '계속하기', skip: '연습 건너뛰기',
+    rotate: '회전', flip: '반전', place: '놓기', next: '다음', again: '한 판 더', resume: '계속하기', skip: '연습 건너뛰기', finish: '여기서 끝내기',
     goFirst: '게임 시작', goNext: (i, n) => `게임 시작 (${i}/10 ${n})`, goDone: '10명 모두 이김',
     board: '게임 보드. 방향키로 블록을 옮기고 Enter로 놓습니다.',
     awayTitle: '자리에 계신가요?', awayText: '두 번 연속 시간이 끝나서 게임을 멈췄습니다.',
@@ -568,7 +576,7 @@ window.TEXT = {
     left: (s, b) => (b === null ? `${s}초` : `추가 ${b}초`),
     ladder: '상대 고르기', progress: (n) => (n >= 10 ? '모두 이겼습니다. 더 큰 점수 차에 도전해 보세요.' : `10명 중 ${n}명 격파. 이기면 다음 봇이 열립니다.`),
     best: (n) => `${n}점 차 승리`, now: '도전', locked: '잠김', freeFoe: (l) => `${l} 봇`,
-    botFirst: '이 봇이 먼저 둡니다.', toLadder: '본 게임 시작', nextBot: (n) => `다음 상대: ${n}`, retry: '다시 도전', pick: '상대 고르기',
+    botFirst: '이 봇이 먼저 둡니다.', toLadder: '본 게임 시작', nextBot: (n) => `다음 상대: ${n}`, retry: '다시 도전',
     out: '보드 밖입니다.', overlap: '이미 블록이 있는 자리입니다.', side: '내 블록끼리는 변이 닿을 수 없습니다. 꼭짓점만 닿게 놓으세요.',
     corner: '내 블록의 꼭짓점에 닿아야 합니다. 점이 있는 칸을 찾아보세요.', mustStart: '첫 블록은 동그라미 칸을 덮어야 합니다.',
     tips: (touch) => [
@@ -749,8 +757,9 @@ window.Art = (function () {
     ctx.fillStyle = C.bonus; ctx.fillRect(x(c) + w, y(r) + w, u - w, y(r + 1) - y(r) - w);
     text(ctx, '+' + n, (x(c) + x(c + 1)) / 2, (y(r) + y(r + 1)) / 2, u * 0.46, C.onBonus);
   }
+  const font = (size) => `700 ${size}px Rubik, "Segoe UI", "Malgun Gothic", sans-serif`;
   function text(ctx, s, x, y, size, color) {
-    ctx.fillStyle = color; ctx.font = `700 ${size}px Rubik, "Segoe UI", "Malgun Gothic", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = color; ctx.font = font(size); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(s, x, y + size * 0.05);
   }
   function canvas(w, h, d) {
@@ -791,7 +800,7 @@ window.Art = (function () {
     return el;
   }
 
-  return { get C() { return C; }, THEMES, use, sample, snap, grid, cells, bonus, text, piece, figure };
+  return { get C() { return C; }, THEMES, use, sample, snap, grid, cells, bonus, font, text, piece, figure };
 })();
 </script>
 <script>
@@ -834,8 +843,8 @@ window.Art = (function () {
   const foeId = () => (mode === 'practice' ? 'easy' : mode === 'free' ? level : E.LADDER[stage].id);
   const foeName = () => (net ? net.foe || t('rival') : mode === 'practice' ? t('freeFoe', t('easy')) : mode === 'free' ? t('freeFoe', t(level)) : botText(stage)[0]);
   const brain = () => (mode === 'practice' ? 'practice' : mode === 'free' ? level : E.LADDER[stage].bot);
-  const botStarts = (i) => i >= 5; // moving first is worth a few points, so later bots get it
-  const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
+  const botStarts = (i) => i === LAST; // moving first is worth a few points, so only the last bot gets it
+  const mmss = (x) => { const s = Math.round(x); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
   // ---------- sound ----------
   let audio;
@@ -855,6 +864,7 @@ window.Art = (function () {
       if (kind === 'no') tone(170, 0, 0.12, 'triangle', 0.16, 130);
       if (kind === 'pick') tone(520, 0, 0.04, 'sine', 0.08);
       if (kind === 'win') [523, 659, 784, 1047].forEach((x, i) => tone(x, i * 0.12, 0.26));
+      if (kind === 'tie') [440, 440].forEach((x, i) => tone(x, i * 0.18, 0.2));
       if (kind === 'lose') [330, 262].forEach((x, i) => tone(x, i * 0.18, 0.3));
     } catch { /* no audio */ }
   }
@@ -900,6 +910,9 @@ window.Art = (function () {
     if (g.over) { render(); return finish(); }
     if (myTurn()) {
       sel = g.hands[ME].findIndex((x) => x !== null && E.fits(g, ME, x));
+      // Show every piece the way it is, unless it only fits when turned.
+      oris = g.hands[ME].map((x) => (x === null ? 0 : Math.max(0, E.ORIENT[x].findIndex((_, o) => E.placements(g, ME, x, o).length))));
+      ori = oris[sel] || 0;
       if (g.swapped) note = t('swapped');
       analyse();
     } else if (!net) schedule();
@@ -943,6 +956,14 @@ window.Art = (function () {
     commit(move);
   }
 
+  // The bot is out of moves and behind: playing on only adds to the lead.
+  const canFinish = () => !net && myTurn() && g.done[FOE] && E.score(g, ME) > E.score(g, FOE);
+  function finishNow() {
+    if (!canFinish()) return;
+    g.over = true; note = '';
+    beginTurn();
+  }
+
   const outcome = () => (net && net.result ? [1, -1, 0][net.result.winner < 0 ? 2 : net.result.winner] : E.score(g, ME) - E.score(g, FOE));
   function finish() {
     const d = outcome();
@@ -961,7 +982,7 @@ window.Art = (function () {
     }
     // Leave the finished board in view for a moment before the result card.
     botTimer = setTimeout(() => {
-      sound(d > 0 ? 'win' : 'lose');
+      sound(d > 0 ? 'win' : d < 0 ? 'lose' : 'tie');
       show('result');
       render(); renderResult();
       $('again').focus({ preventScroll: true });
@@ -1050,7 +1071,7 @@ window.Art = (function () {
     for (const q of labels) { // points just scored
       const k = (now - q.at) / 800, x = m + Math.max(1, Math.min(N - 1, q.x)) * u, y = m + Math.max(0.8, q.y - (still.matches ? 0 : k * 0.8)) * u;
       ctx.globalAlpha = 1 - k ** 3; ctx.lineJoin = 'round'; ctx.lineWidth = 0.3 * u; ctx.strokeStyle = A.C.panel;
-      ctx.font = `700 ${1.05 * u}px "Segoe UI", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = A.font(1.05 * u); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.strokeText(q.text, x, y + 1.05 * u * 0.05); A.text(ctx, q.text, x, y, 1.05 * u, A.C.ink);
       ctx.globalAlpha = 1;
     }
@@ -1105,6 +1126,7 @@ window.Art = (function () {
     }
     $('place').disabled = !(ghost && ghost.ok);
     $('rotate').disabled = $('flip').disabled = !myTurn();
+    $('finish').classList.toggle('on', canFinish());
     renderStatus();
   }
   function renderClock() {
@@ -1116,6 +1138,7 @@ window.Art = (function () {
   function renderNames() {
     $('foeName').textContent = foeName();
     $('skip').hidden = !!net || mode !== 'practice';
+    $('finish').hidden = !!net || mode === 'practice';
     $('restart').hidden = !!net;
   }
   function renderHome() {
@@ -1137,7 +1160,7 @@ window.Art = (function () {
     else if (up && stage < LAST) act('again', t('nextBot', botText(stage + 1)[0]), () => enter('ladder', stage + 1));
     else act('again', t(mode === 'ladder' && !won ? 'retry' : 'again'), start);
     if (mode === 'practice' || (up && stage < LAST)) act('other', t('again'), start);
-    else act('other', t('pick'), openLadder);
+    else act('other', t('pickShort'), openLadder);
   }
   function openLadder() {
     const cleared = store.get('cleared', 0), best = store.get('best', {});
@@ -1338,9 +1361,16 @@ window.Art = (function () {
   $('rotate').onclick = () => turnPiece('rotate');
   $('flip').onclick = () => turnPiece('flip');
   $('place').onclick = placeGhost;
-  $('home').onclick = () => { if (net && !g.over) $('quit').showModal(); else goHome(); };
+  // Ask before a game in progress is thrown away.
+  function leaveBy(act, title, label) {
+    if (screen !== 'game' || g.over || (!net && mine < 3)) return act();
+    $('quitTitle').textContent = t(title); $('quitText').textContent = t(net ? 'quitText' : 'clearText'); $('giveUp').textContent = t(label);
+    $('giveUp').onclick = () => { $('quit').close(); act(); };
+    $('quit').showModal();
+  }
+  $('home').onclick = () => leaveBy(goHome, 'quitTitle', 'leave');
   $('stay').onclick = () => $('quit').close();
-  $('giveUp').onclick = goHome;
+  $('finish').onclick = finishNow;
   $('netplay').onclick = () => openOnline();
   $('closeOnline').onclick = () => $('online').close();
   $('online').addEventListener('close', () => { if (hunting) { Net.leave(); hunting = false; } });
@@ -1354,7 +1384,7 @@ window.Art = (function () {
     try { await navigator.clipboard.writeText($('link').value); } catch { document.execCommand('copy'); }
     $('copy').textContent = t('copied');
   };
-  $('restart').onclick = start;
+  $('restart').onclick = () => leaveBy(start, 'againTitle', 'restart');
   $('all').onclick = openLadder;
   $('go').onclick = () => (store.get('taught', false) ? enter('ladder', upTo()) : enter('practice'));
   $('skip').onclick = () => enter('ladder', upTo());

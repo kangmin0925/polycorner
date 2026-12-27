@@ -37,8 +37,8 @@
   const foeId = () => (mode === 'practice' ? 'easy' : mode === 'free' ? level : E.LADDER[stage].id);
   const foeName = () => (net ? net.foe || t('rival') : mode === 'practice' ? t('freeFoe', t('easy')) : mode === 'free' ? t('freeFoe', t(level)) : botText(stage)[0]);
   const brain = () => (mode === 'practice' ? 'practice' : mode === 'free' ? level : E.LADDER[stage].bot);
-  const botStarts = (i) => i >= 5; // moving first is worth a few points, so later bots get it
-  const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
+  const botStarts = (i) => i === LAST; // moving first is worth a few points, so only the last bot gets it
+  const mmss = (x) => { const s = Math.round(x); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
   // ---------- sound ----------
   let audio;
@@ -58,6 +58,7 @@
       if (kind === 'no') tone(170, 0, 0.12, 'triangle', 0.16, 130);
       if (kind === 'pick') tone(520, 0, 0.04, 'sine', 0.08);
       if (kind === 'win') [523, 659, 784, 1047].forEach((x, i) => tone(x, i * 0.12, 0.26));
+      if (kind === 'tie') [440, 440].forEach((x, i) => tone(x, i * 0.18, 0.2));
       if (kind === 'lose') [330, 262].forEach((x, i) => tone(x, i * 0.18, 0.3));
     } catch { /* no audio */ }
   }
@@ -103,6 +104,9 @@
     if (g.over) { render(); return finish(); }
     if (myTurn()) {
       sel = g.hands[ME].findIndex((x) => x !== null && E.fits(g, ME, x));
+      // Show every piece the way it is, unless it only fits when turned.
+      oris = g.hands[ME].map((x) => (x === null ? 0 : Math.max(0, E.ORIENT[x].findIndex((_, o) => E.placements(g, ME, x, o).length))));
+      ori = oris[sel] || 0;
       if (g.swapped) note = t('swapped');
       analyse();
     } else if (!net) schedule();
@@ -146,6 +150,14 @@
     commit(move);
   }
 
+  // The bot is out of moves and behind: playing on only adds to the lead.
+  const canFinish = () => !net && myTurn() && g.done[FOE] && E.score(g, ME) > E.score(g, FOE);
+  function finishNow() {
+    if (!canFinish()) return;
+    g.over = true; note = '';
+    beginTurn();
+  }
+
   const outcome = () => (net && net.result ? [1, -1, 0][net.result.winner < 0 ? 2 : net.result.winner] : E.score(g, ME) - E.score(g, FOE));
   function finish() {
     const d = outcome();
@@ -164,7 +176,7 @@
     }
     // Leave the finished board in view for a moment before the result card.
     botTimer = setTimeout(() => {
-      sound(d > 0 ? 'win' : 'lose');
+      sound(d > 0 ? 'win' : d < 0 ? 'lose' : 'tie');
       show('result');
       render(); renderResult();
       $('again').focus({ preventScroll: true });
@@ -253,7 +265,7 @@
     for (const q of labels) { // points just scored
       const k = (now - q.at) / 800, x = m + Math.max(1, Math.min(N - 1, q.x)) * u, y = m + Math.max(0.8, q.y - (still.matches ? 0 : k * 0.8)) * u;
       ctx.globalAlpha = 1 - k ** 3; ctx.lineJoin = 'round'; ctx.lineWidth = 0.3 * u; ctx.strokeStyle = A.C.panel;
-      ctx.font = `700 ${1.05 * u}px "Segoe UI", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = A.font(1.05 * u); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.strokeText(q.text, x, y + 1.05 * u * 0.05); A.text(ctx, q.text, x, y, 1.05 * u, A.C.ink);
       ctx.globalAlpha = 1;
     }
@@ -308,6 +320,7 @@
     }
     $('place').disabled = !(ghost && ghost.ok);
     $('rotate').disabled = $('flip').disabled = !myTurn();
+    $('finish').classList.toggle('on', canFinish());
     renderStatus();
   }
   function renderClock() {
@@ -319,6 +332,7 @@
   function renderNames() {
     $('foeName').textContent = foeName();
     $('skip').hidden = !!net || mode !== 'practice';
+    $('finish').hidden = !!net || mode === 'practice';
     $('restart').hidden = !!net;
   }
   function renderHome() {
@@ -340,7 +354,7 @@
     else if (up && stage < LAST) act('again', t('nextBot', botText(stage + 1)[0]), () => enter('ladder', stage + 1));
     else act('again', t(mode === 'ladder' && !won ? 'retry' : 'again'), start);
     if (mode === 'practice' || (up && stage < LAST)) act('other', t('again'), start);
-    else act('other', t('pick'), openLadder);
+    else act('other', t('pickShort'), openLadder);
   }
   function openLadder() {
     const cleared = store.get('cleared', 0), best = store.get('best', {});
@@ -541,9 +555,16 @@
   $('rotate').onclick = () => turnPiece('rotate');
   $('flip').onclick = () => turnPiece('flip');
   $('place').onclick = placeGhost;
-  $('home').onclick = () => { if (net && !g.over) $('quit').showModal(); else goHome(); };
+  // Ask before a game in progress is thrown away.
+  function leaveBy(act, title, label) {
+    if (screen !== 'game' || g.over || (!net && mine < 3)) return act();
+    $('quitTitle').textContent = t(title); $('quitText').textContent = t(net ? 'quitText' : 'clearText'); $('giveUp').textContent = t(label);
+    $('giveUp').onclick = () => { $('quit').close(); act(); };
+    $('quit').showModal();
+  }
+  $('home').onclick = () => leaveBy(goHome, 'quitTitle', 'leave');
   $('stay').onclick = () => $('quit').close();
-  $('giveUp').onclick = goHome;
+  $('finish').onclick = finishNow;
   $('netplay').onclick = () => openOnline();
   $('closeOnline').onclick = () => $('online').close();
   $('online').addEventListener('close', () => { if (hunting) { Net.leave(); hunting = false; } });
@@ -557,7 +578,7 @@
     try { await navigator.clipboard.writeText($('link').value); } catch { document.execCommand('copy'); }
     $('copy').textContent = t('copied');
   };
-  $('restart').onclick = start;
+  $('restart').onclick = () => leaveBy(start, 'againTitle', 'restart');
   $('all').onclick = openLadder;
   $('go').onclick = () => (store.get('taught', false) ? enter('ladder', upTo()) : enter('practice'));
   $('skip').onclick = () => enter('ladder', upTo());
