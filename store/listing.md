@@ -6,9 +6,9 @@ PolyCorner
 
 ## Description
 
-PolyCorner is a two-player board game about claiming space. You and your opponent take turns placing pieces on a 15 by 15 board. Each new piece has to touch one of your own at a corner, and your own pieces may never share a side.
+PolyCorner is a two-player board game where both sides get the same pieces in the same order, so nobody wins on a lucky draw. You take turns placing them on a 15 by 15 board. Each new piece has to touch one of your own at a corner, and your own pieces may never share a side.
 
-Every cell you cover is worth 1 point. Yellow cells give 3 or 5 extra, so it can pay to race for them or to block the way. Both players get the same pieces in the same order. When neither side can place anything, the higher score wins.
+Every cell you cover is worth 1 point. Yellow cells give 3 or 5 extra, so it can pay to race for them or to block the way. When neither side can place anything, the higher score wins.
 
 Start with a short practice game, then take on ten bots that each play differently. The Bear always drops its biggest piece, the Magpie chases bonus cells, and the Lion thinks about your next move. You can also play online: send a friend an invite link, or play a bot while quick match looks for another player.
 

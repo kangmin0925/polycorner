@@ -6,13 +6,13 @@ PolyCorner
 
 ## Short description
 
-A two-player board game where your pieces may only meet at the corners.
+A two-player board game with the same pieces for both sides. Yours may only meet at the corners.
 
 ## Description
 
-You and your opponent take turns placing pieces on a 15 by 15 board. Each new piece has to touch one of your own at a corner, and your own pieces may never share a side.
+Both players get the same pieces in the same order, so nobody wins on a lucky draw. You take turns placing them on a 15 by 15 board. Each new piece has to touch one of your own at a corner, and your own pieces may never share a side.
 
-Every cell you cover is worth 1 point. Yellow cells give 3 or 5 extra. Both players get the same pieces in the same order. When neither side can place anything, the higher score wins.
+Every cell you cover is worth 1 point. Yellow cells give 3 or 5 extra. When neither side can place anything, the higher score wins.
 
 There is a short practice game, then ten bots that each play differently. To play a friend, open Play online, create an invite and send them the code. Quick match looks for another player while you play a bot.
 

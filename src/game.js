@@ -388,7 +388,8 @@
   }
   function renderResult() {
     const a = E.score(g, ME), b = E.score(g, FOE), d = outcome(), won = d > 0, up = !net && mode === 'ladder' && won, act = (id, label, fn) => { $(id).textContent = label; $(id).onclick = fn; };
-    $('rTitle').textContent = up && stage === LAST ? t('champion') : won ? t('win') : d < 0 ? t('lose') : t('tie');
+    const byScore = b > a && (!net || net.result.why === 'score'); // not when a clock or a leaver decided it
+    $('rTitle').textContent = up && stage === LAST ? t('champion') : won ? t('win') : d === 0 ? t('tie') : byScore ? t(b - a <= 5 ? 'nearly' : 'lostBy', b - a) : t('lose');
     $('rInfo').textContent = t('info', g.cells[ME], g.extra[ME], mmss(played));
     $('again').disabled = false;
     if (net) {
